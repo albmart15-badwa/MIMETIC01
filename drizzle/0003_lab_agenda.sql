@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS lab_agenda (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, studio_id TEXT NOT NULL, poster TEXT NOT NULL DEFAULT '', payload TEXT NOT NULL, updated_at TEXT NOT NULL);

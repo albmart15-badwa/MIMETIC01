@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS lab_messages (id TEXT PRIMARY KEY NOT NULL, channel TEXT NOT NULL, sender_id TEXT NOT NULL, sender_name TEXT NOT NULL, studio_name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL);

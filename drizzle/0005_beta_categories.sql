@@ -1,0 +1,3 @@
+ALTER TABLE beta_access ADD COLUMN category TEXT NOT NULL DEFAULT 'NO SOCIO';
+ALTER TABLE beta_access ADD COLUMN studio_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE beta_access ADD COLUMN admin_level TEXT NOT NULL DEFAULT 'admin';

@@ -1,0 +1,5 @@
+import {readdirSync,readFileSync,writeFileSync,mkdirSync,rmSync,cpSync} from 'node:fs';
+import {join,extname} from 'node:path';
+const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
+const assets={};function walk(path,rel=''){for(const item of readdirSync(path,{withFileTypes:true})){const r=rel+'/'+item.name,abs=join(path,item.name);if(item.isDirectory())walk(abs,r);else assets[r]={type:types[extname(item.name)]||'application/octet-stream',data:readFileSync(abs).toString('base64')}}}
+walk('dist');mkdirSync('dist/server',{recursive:true});let source=readFileSync('worker/index.mjs','utf8').replace("import {assets} from './assets.mjs';",'const assets='+JSON.stringify(assets)+';');writeFileSync('dist/server/index.js',source);mkdirSync('dist/.openai',{recursive:true});cpSync('.openai/hosting.json','dist/.openai/hosting.json');cpSync('drizzle','dist/.openai/drizzle',{recursive:true});console.log('Worker packaged:',Object.keys(assets).length,'assets');

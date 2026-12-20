@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS mimetic_records (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL);

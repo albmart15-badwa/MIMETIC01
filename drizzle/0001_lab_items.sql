@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS lab_items (id TEXT PRIMARY KEY NOT NULL, studio_id TEXT NOT NULL, item_type TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL);
