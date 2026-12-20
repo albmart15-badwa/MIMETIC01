@@ -24,11 +24,11 @@ import {
 --------------------------------------------------------------- */
 /* Fotos reales del producto (comprimidas e incrustadas en base64,
    ya que el artefacto no puede leer /mnt/user-data/uploads en vivo). */
-const HERO_IMG = "/original/hero_img.jpg";
-const SIGILO1_FRONT_IMG = "/original/sigilo1_front_img.jpg";
-const SIGILO1_BACK_IMG = "/original/sigilo1_back_img.jpg";
-const SIGILO1_IMG = "/original/sigilo1_img.jpg";
-const GENESIS_IMG = "/original/genesis_img.jpg";
+const HERO_IMG = import.meta.env.BASE_URL + "original/hero_img.jpg";
+const SIGILO1_FRONT_IMG = import.meta.env.BASE_URL + "original/sigilo1_front_img.jpg";
+const SIGILO1_BACK_IMG = import.meta.env.BASE_URL + "original/sigilo1_back_img.jpg";
+const SIGILO1_IMG = import.meta.env.BASE_URL + "original/sigilo1_img.jpg";
+const GENESIS_IMG = import.meta.env.BASE_URL + "original/genesis_img.jpg";
 
 const ORIGINAL_PRODUCTS = [
   { id: "p1", sku: "INF-014", name: "Sigilo I", price: 34.9, stock: true, image: SIGILO1_IMG, galleryImages: [SIGILO1_FRONT_IMG, SIGILO1_BACK_IMG, SIGILO1_IMG] },

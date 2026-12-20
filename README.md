@@ -33,3 +33,7 @@ La simulación de Alien, aislada de los datos reales, está disponible en `/?vis
 Para desplegar fuera de Sites, configurar un proveedor de identidad y validarlo en el servidor, crear D1 y R2, aplicar las migraciones y definir la cuenta MIMETIC_OWNER_EMAIL mediante secretos de entorno. No confiar nunca en cabeceras `oai-authenticated-user-*` suministradas por el cliente: en Sites las introduce una pasarela de confianza. GitHub Pages por sí solo no ejecuta este servidor ni permite chat y autenticación funcionales.
 
 El repositorio no contiene identificadores de alojamiento privado, credenciales, correos reales, datos persistentes de producción ni archivos subidos al bucket. La aplicación publicada sigue en su alojamiento original hasta que se complete la adaptación.
+
+## GitHub Pages (solo parte pública)
+
+`.github/workflows/pages.yml` compila el frontend y lo publica en GitHub Pages. Activar en Settings → Pages → Source: **GitHub Actions**. Sin el Worker no hay chat, login ni códigos AL13N5: solo se ve la parte pública con el contenido por defecto.
