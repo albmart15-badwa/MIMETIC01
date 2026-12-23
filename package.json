@@ -6,7 +6,7 @@
   "scripts": {
     "build": "vite build && node worker/build.mjs",
     "start": "node server/index.mjs",
-    "test": "node worker/test.mjs && node scripts/sync-crew.test.mjs && node server/test.mjs"
+    "test": "node worker/test.mjs && node scripts/sync-crew.test.mjs && node server/test.mjs && node server/crew-sync.test.mjs"
   },
   "keywords": [],
   "author": "",

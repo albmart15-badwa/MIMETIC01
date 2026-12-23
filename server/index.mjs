@@ -6,6 +6,7 @@ import {randomBytes,randomUUID,createHash,scrypt as scryptCallback,timingSafeEqu
 import {promisify} from 'node:util';
 import {Readable} from 'node:stream';
 import {DEFAULT_CONTENT} from './defaults.mjs';
+import {createCrewSync} from './crew-sync.mjs';
 const scrypt=promisify(scryptCallback), port=Number(process.env.PORT||3000);
 const origin=new URL(process.env.PUBLIC_URL|| (process.env.RAILWAY_PUBLIC_DOMAIN?'https://'+process.env.RAILWAY_PUBLIC_DOMAIN:'http://127.0.0.1:'+port)).origin;
 const dir=resolve(process.env.DATA_DIR||'data'),dist=resolve('dist');
@@ -101,19 +102,29 @@ async function auth(req,path,account,sess,ip){
  }
  return json({error:'No encontrado'},404);
 }
+const crewSync=createCrewSync({dataDir:dir,initialPath:dist+'/crew.json',sheetId:process.env.MIMETIC_SHEET_ID,credentials:process.env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON});
+if(crewSync.status().configured){void crewSync.sync();setInterval(()=>void crewSync.sync(),15*60*1000).unref()}
 const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.json':'application/json','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
 const server=http.createServer(async (incoming,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Robots-Tag','noindex, nofollow');
  try{
   const url=new URL(incoming.url,origin),path=decodeURIComponent(url.pathname),method=incoming.method;
   if(path==='/api/health'){res.setHeader('Content-Type','application/json');return res.end('{"ok":true}')}
+  if(path==='/crew.json'&&['GET','HEAD'].includes(method)){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(method==='HEAD'?'':JSON.stringify(crewSync.publicRoster))}
   if(path.startsWith('/api/')||path.startsWith('/media/')){
    const h=new Headers();for(const [k,v] of Object.entries(incoming.headers))if(!k.startsWith('oai-authenticated-')&&v!==undefined)h.set(k,Array.isArray(v)?v.join(', '):v);
    const sess=readSession(h),a=sess.account;
    if(a){h.set('oai-authenticated-user-id',a.id);h.set('oai-authenticated-user-email',a.email);h.set('oai-authenticated-user-full-name',encodeURIComponent(a.name));h.set('oai-authenticated-user-full-name-encoding','percent-encoded-utf-8')}
    let body; if(!['GET','HEAD'].includes(method)){const chunks=[];let len=0;for await(const c of incoming){len+=c.length;if(len>28*1024*1024){res.writeHead(413);res.end();return}chunks.push(c)}body=Buffer.concat(chunks)}
    const req=new Request(origin+url.pathname+url.search,{method,headers:h,...(body?{body}:{})});
-   const r=path.startsWith('/api/auth/')?await auth(req,path,a,sess,incoming.socket.remoteAddress):await worker.fetch(req,env);
+   let r;
+   if(path==='/api/admin/sheets'){
+    const access=await(await worker.fetch(new Request(origin+'/api/me',{headers:h}),env)).json();
+    if(!access.admin)r=json({error:'Acceso administrativo requerido'},403);
+    else if(method==='GET')r=json(crewSync.status());
+    else if(method==='POST'&&h.get('origin')===origin)r=json(await crewSync.sync());
+    else r=json({error:'Método u origen no autorizado'},403);
+   }else r=path.startsWith('/api/auth/')?await auth(req,path,a,sess,incoming.socket.remoteAddress):await worker.fetch(req,env);
    res.writeHead(r.status,Object.fromEntries(r.headers));if(r.body)Readable.fromWeb(r.body).pipe(res);else res.end();return;
   }
   if(!['GET','HEAD'].includes(method)||path.split('/').some(s=>s.startsWith('.'))||path.startsWith('/server/')||path==='/server'){res.writeHead(404);res.end();return}

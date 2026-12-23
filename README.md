@@ -26,13 +26,8 @@ El frontend se genera en `dist/`; el backend se empaqueta en `dist/server/index.
 
 La simulación de Alien, aislada de los datos reales, está disponible en `/?vista=alien&seccion=eventos` en la versión hospedada.
 
-## Despliegue independiente (pendiente)
-
-**No publicar este Worker tal cual fuera de ChatGPT Sites.** El servidor actual utiliza Cloudflare Workers, D1 (binding DB), R2 (binding BUCKET) y autenticación gestionada por ChatGPT Sites. Las migraciones están en `drizzle/`.
-
-Para desplegar fuera de Sites, configurar un proveedor de identidad y validarlo en el servidor, crear D1 y R2, aplicar las migraciones y definir la cuenta MIMETIC_OWNER_EMAIL mediante secretos de entorno. No confiar nunca en cabeceras `oai-authenticated-user-*` suministradas por el cliente: en Sites las introduce una pasarela de confianza. GitHub Pages por sí solo no ejecuta este servidor ni permite chat y autenticación funcionales.
-
-El repositorio no contiene identificadores de alojamiento privado, credenciales, correos reales, datos persistentes de producción ni archivos subidos al bucket. La aplicación publicada sigue en su alojamiento original hasta que se complete la adaptación.
+## Despliegue independiente en Railway
+El servidor Node 24 (server/index.mjs) usa SQLite y almacenamiento local en DATA_DIR. El Dockerfile compila Vite y arranca el servidor. Monta un volumen persistente en /data. Define PUBLIC_URL, MIMETIC_OWNER_EMAIL y, para una base nueva, MIMETIC_BOOTSTRAP_INVITES como variables privadas. No se confía en cabeceras de identidad enviadas por clientes: se validan las sesiones internas con cookie y los permisos del Worker. Los enlaces de activación son de un solo uso. El acceso por correo requiere RESEND_API_KEY y MAIL_FROM de un dominio verificado. Nunca se almacenan credenciales en el frontend o el repositorio.
 
 ## GitHub Pages (solo parte pública)
 
@@ -53,3 +48,7 @@ En la hoja AL13N5, completa K (Actividad pública) y L (Contacto público HTTPS)
 ## Vista de prueba de alienador
 
 `?vista=alienador` abre el panel AL13NAD0R35 como superadministrador de demostración. Las solicitudes, códigos, roles, medios y demás cambios son ficticios y se guardan exclusivamente en memoria de la sesión. No concede permisos reales ni sustituye un servidor autenticado. Al recargar se reinicia la demostración.
+
+## Sincronización en la nave alojada
+
+En Railway → servicio mimetic → Variables, configura MIMETIC_SHEET_ID y GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON (cuenta de servicio de Google Cloud con acceso de lector al documento concreto). El servidor actualiza cada 15 minutos las fichas públicas AL13N5, mantiene la última versión correcta en el volumen y ofrece un botón de sincronización manual bajo Control → Accesos. Sin credenciales conserva el listado inicial. Cambiar una ficha del directorio no cambia permisos de acceso: estos se gestionan con la autorización del servidor.

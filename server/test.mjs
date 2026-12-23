@@ -16,6 +16,10 @@ try{
  const cookie=activation.headers.get('set-cookie').split(';')[0];
  assert.equal((await req('/api/auth/activate',{token,password:'password-test-123456'})).status,400);
  const identity=await (await req('/api/me',undefined,cookie)).json();assert.equal(identity.admin,true);assert.equal(identity.labMemberships[0].id,'0');
+ assert.equal((await req('/api/admin/sheets')).status,403);
+ assert.equal((await req('/api/admin/sheets',{},cookie,{'Origin':'https://evil.test'})).status,403);
+ assert.equal((await (await req('/api/admin/sheets',undefined,cookie)).json()).configured,false);
+ assert.ok(Array.isArray((await (await req('/crew.json')).json()).crew));
  assert.equal((await req('/api/lab/manage?studio=0',{title:'Test',type:'publication',published:true},cookie)).status,200);
  assert.equal((await (await req('/api/lab/public')).json())[0].title,'Test');
  assert.equal((await req('/api/auth/invite',{email:'test@example.test'},'')).status,403);
