@@ -33,9 +33,9 @@ export default function ShipPlan({studios,selected=null,onSelect,allowed=null,pr
   const first=lower?9:0,split=lower?15:5,end=lower?20:9;
   return <div className={'vessel-deck '+(lower?'vessel-lower':'vessel-upper')}><header className="vessel-deck-header"><strong>{lower?'CUBIERTA B · PLANTA INFERIOR':'CUBIERTA A · PLANTA SUPERIOR'}</strong><span>{lower?'ESTUDIOS 10 — 20':'MANDO 00 · ESTUDIOS 01 — 09'}</span></header>
    <div className="vessel-blueprint"><div className="vessel-orientation"><span>◀ PROA</span><span>POPA ▶</span></div><div className="vessel-silhouette"><div className="vessel-shell" aria-hidden="true"/><div className="vessel-inner-shell" aria-hidden="true"/><div className="vessel-content">
-    <div className="vessel-front">{lower?<div className="vessel-airlock"><i aria-hidden="true"/><span>ESCOTILLA</span><small>CUBIERTA A</small></div>:room(command,0,true)}</div>
+    <div className="vessel-front">{lower?<div className="vessel-airlock"><i aria-hidden="true"/><span>ZONA COCINAS</span></div>:room(command,0,true)}</div>
     <div className="vessel-mid"><div className="vessel-side-label">BABOR</div><div className="vessel-row">{slots.slice(first,split).map((st,i)=>room(st,first+i+1))}</div>{corridor('PASILLO CENTRAL')}<div className="vessel-row vessel-row-bottom">{slots.slice(split,end).map((st,i)=>room(st,split+i+1))}</div><div className="vessel-side-label">ESTRIBOR</div></div>
-    <div className="vessel-aft">{lower?engine():<div className="vessel-airlock"><i aria-hidden="true"/><span>ESCOTILLA</span><small>CUBIERTA B</small></div>}<div className="vessel-thrusters" aria-hidden="true"><i/><i/><i/></div></div>
+    <div className="vessel-aft">{lower?engine():<div className="vessel-airlock"><i aria-hidden="true"/><span>ZONA COCINAS</span></div>}<div className="vessel-thrusters" aria-hidden="true"><i/><i/><i/></div></div>
    </div></div></div></div>
  }
  return <section className="ship-plan two-deck-plan vessel-plan" aria-label="Plano de la nave MIMETIC, dos cubiertas, puente de mando y sala de motores">
@@ -83,7 +83,7 @@ const vesselStyles=`
 .vessel-windows{display:flex;gap:3px;width:86%;margin:1px 0 5px}
 .vessel-windows i{height:13px;flex:1;border:1px solid #caffde;background:#66d7a47a;box-shadow:0 0 8px #afffcc70;transform:skewY(-7deg)}
 .vessel-airlock,.vessel-engine{min-height:100px;border:1px solid #73978b;background:linear-gradient(145deg,#273e35,#10231d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:9px 4px;text-align:center;color:#c0e0d0;font:10px var(--font-mono)}
-.vessel-airlock i{width:38px;height:30px;background:repeating-linear-gradient(45deg,#39554a 0 3px,#162a21 3px 7px);border:3px double #89c4a0}
+.vessel-airlock i{width:38px;height:30px;background:radial-gradient(circle at 26% 27%,#caebd1 0 2px,#284637 3px 5px,transparent 6px),radial-gradient(circle at 74% 27%,#caebd1 0 2px,#284637 3px 5px,transparent 6px),radial-gradient(circle at 26% 73%,#caebd1 0 2px,#284637 3px 5px,transparent 6px),radial-gradient(circle at 74% 73%,#caebd1 0 2px,#284637 3px 5px,transparent 6px),#182c24;border:2px solid #89c4a0}
 .vessel-airlock small,.vessel-engine span{font:9px var(--font-mono);color:#8dbeb0}
 .vessel-engine{border-color:#70d9d3;min-height:135px;color:#bcfff5;background:radial-gradient(ellipse at center,#1c6059,#102826 75%);box-shadow:inset 0 0 0 3px #102f2a}
 .vessel-engine strong{font:700 10px var(--font-mono);line-height:1.3}
