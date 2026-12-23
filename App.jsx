@@ -4,7 +4,7 @@ import Control from "./Control";
 import {MembershipPanel} from "./Beta";
 import Agenda from "./Agenda";
 import ShipPlan from "./ShipPlan";
-import {demoIdentity,demoFood,demoEvents} from "./alienDemo.mjs";
+import {demoIdentity,demoFood,demoEvents,adminDemoIdentity,getAdminDemoConfig} from "./alienDemo.mjs";
 import {useLabPublic,LabCards,Gallery,LabDirectory,LabWorkspace} from "./Lab";
 import "./cockpit.css";
 import {
@@ -405,23 +405,23 @@ function money(n) {
 /* ---------------------------------------------------------------
    APP PRINCIPAL
 --------------------------------------------------------------- */
-export default function App({visitorPreview=false,alienPreview=false,initialSection=null}) {
-  const simulation=visitorPreview||alienPreview;
-  const [view, setView] = useState(alienPreview?(initialSection==="eventos"?"events":"labWorkspace"):initialSection==="acceso"?"access":initialSection==="inefablecard"?"vip":"inicio");
+export default function App({visitorPreview=false,alienPreview=false,adminPreview=false,initialSection=null}) {
+  const simulation=visitorPreview||alienPreview||adminPreview;
+  const [view, setView] = useState(adminPreview?"admin":alienPreview?(initialSection==="eventos"?"events":"labWorkspace"):initialSection==="acceso"?"access":initialSection==="inefablecard"?"vip":"inicio");
   const [labTab,setLabTab]=useState("studio");
-  const [content,setContent]=useState(alienPreview?{...DEFAULT_CONTENT,food:demoFood,events:demoEvents}:DEFAULT_CONTENT);
+  const [content,setContent]=useState(adminPreview?getAdminDemoConfig(DEFAULT_CONTENT):alienPreview?{...DEFAULT_CONTENT,food:demoFood,events:demoEvents}:DEFAULT_CONTENT);
   const labPublic=useLabPublic();
   const [selectedDirectory,setSelectedDirectory]=useState(null);
   const [contactDraft,setContactDraft]=useState("");
   const [selectedLab,setSelectedLab]=useState(null);
   const [accountIdentity,setIdentity]=useState(null);
-  const identity=alienPreview?demoIdentity:visitorPreview?{role:"visitor",admin:false,vip:false,labMemberships:[],category:"NO SOCIO",alienAccess:false}:accountIdentity;
+  const identity=adminPreview?adminDemoIdentity:alienPreview?demoIdentity:visitorPreview?{role:"visitor",admin:false,vip:false,labMemberships:[],category:"NO SOCIO",alienAccess:false}:accountIdentity;
   const canEnterLab=!!identity?.admin||!!identity?.labMemberships?.length;
   const alienAccess=!!identity?.alienAccess||canEnterLab;
   const eventAccess=alienAccess||!!identity?.vip;
   const category=identity?.category||(identity?.admin?"AL13NAD0R35":identity?.labMemberships?.length?"AL13N5":identity?.vip?"INEFABLECARD":"NO SOCIO");
   const [contentError,setContentError]=useState("");
-  const refreshContent=async()=>{try{const r=await fetch('/api/content'+(simulation?'?vista=visitante':''));if(!r.ok)throw Error();const c=await r.json();if(c){const merged={...DEFAULT_CONTENT,...c,web:{...DEFAULT_CONTENT.web,...c.web},vip:{...DEFAULT_CONTENT.vip,...c.vip}};if(alienPreview){merged.studios=ORIGINAL_STUDIOS;merged.food=demoFood;merged.events=demoEvents;merged.products=[...(c.products||[]),...ORIGINAL_PRODUCTS.filter(p=>p.exclusive)];merged.web.modules={...DEFAULT_CONTENT.web.modules};}setContent(merged)}setContentError("");if(!simulation)fetch("/api/me").then(r=>r.ok?r.json():null).then(i=>{if(i)setIdentity(i)}).catch(()=>{})}catch{setContentError("No se pudo cargar el contenido guardado.")}};
+  const refreshContent=async()=>{if(adminPreview){setContent(getAdminDemoConfig(DEFAULT_CONTENT));setContentError("");return}try{const r=await fetch('/api/content'+(simulation?'?vista=visitante':''));if(!r.ok)throw Error();const c=await r.json();if(c){const merged={...DEFAULT_CONTENT,...c,web:{...DEFAULT_CONTENT.web,...c.web},vip:{...DEFAULT_CONTENT.vip,...c.vip}};if(alienPreview){merged.studios=ORIGINAL_STUDIOS;merged.food=demoFood;merged.events=demoEvents;merged.products=[...(c.products||[]),...ORIGINAL_PRODUCTS.filter(p=>p.exclusive)];merged.web.modules={...DEFAULT_CONTENT.web.modules};}setContent(merged)}setContentError("");if(!simulation)fetch("/api/me").then(r=>r.ok?r.json():null).then(i=>{if(i)setIdentity(i)}).catch(()=>{})}catch{setContentError("No se pudo cargar el contenido guardado.")}};
   useEffect(()=>{refreshContent();if(!simulation)fetch('/api/me').then(r=>r.ok?r.json():null).then(setIdentity).catch(()=>setIdentity(null))},[]);
   const PRODUCTS=(content.products||ORIGINAL_PRODUCTS).filter(p=>!p.exclusive||alienAccess), STUDIOS=content.studios||ORIGINAL_STUDIOS;
   const web=content.web, vip=content.vip, visible=k=>web.modules?.[k]!==false;
@@ -498,7 +498,7 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
   }
 
   async function submitAlien(e) {
-    e.preventDefault();try{const r=await fetch('/api/lab',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:alienCode})});const result=await r.json();if(!r.ok)throw Error();setAlienError(false);setAlienStudio(result.studio);setAlienCode("");}catch{setAlienError(true)}
+    e.preventDefault();if(simulation){setAlienError(true);return}try{const r=await fetch('/api/lab',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:alienCode})});const result=await r.json();if(!r.ok)throw Error();setAlienError(false);setAlienStudio(result.studio);setAlienCode("");}catch{setAlienError(true)}
   }
 
   function logoutAlien() {
@@ -875,7 +875,7 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
         .footer { border-top: 1px solid rgba(255,255,255,0.1); padding: 30px 24px; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--fg-dim); }
       `}</style>
 
-      {simulation&&<div className="visitor-preview-bar"><div><span className="visitor-preview-dot"/> <b>{alienPreview?"Vista AL13N5 · Estudio 01":"Vista de visitante"}</b><span className="preview-detail"> · {alienPreview?"Datos de ejemplo, chat y publicaciones simulados":"Simulación sin privilegios ni cambios en datos reales"}</span></div><a href="/">Salir de la simulación</a></div>}
+      {simulation&&<div className="visitor-preview-bar"><div><span className="visitor-preview-dot"/> <b>{adminPreview?"Vista AL13NAD0R35 · Superadmin":alienPreview?"Vista AL13N5 · Estudio 01":"Vista de visitante"}</b><span className="preview-detail"> · {adminPreview?"Panel de prueba · ningún cambio concede permisos reales":alienPreview?"Datos de ejemplo, chat y publicaciones simulados":"Simulación sin privilegios ni cambios en datos reales"}</span></div><a href={import.meta.env.BASE_URL}>Salir de la simulación</a></div>}
       {contentError&&<div className="control-status">{contentError}</div>}<header className="header">
         <div className="header-inner">
           <button className="logo" onClick={() => goTo("inicio")}><span className="brand-symbol">◈</span> MIMETIC<span className="cursor">_</span></button>
@@ -885,7 +885,7 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
             {visible("shop")&&<button className={"nav-link" + (view === "tienda" ? " active" : "")} onClick={() => goTo("tienda")}>INEFABLE</button>}
             {visible("lab")&&<button className={"nav-link" + ((view === "socios"||view==="labWorkspace"||view==="labDirectory") ? " active" : "")} onClick={() => {setSelectedDirectory(null);goTo("labDirectory")}}>mimetic Lab</button>}
             {alienAccess&&visible("food")&&<button className={"nav-link"+(view==="foodInfo"?" active":"")} onClick={()=>goTo("foodInfo")}>mEATmetic</button>}{visible("vip")&&<button className={"nav-link" + (view === "vip" ? " active" : "")} onClick={() => goTo("vip")}>INEFABLECARD</button>}
-            {visible("lab")&&<button className={"nav-link"+(view==="galeria"?" active":"")} onClick={()=>{goTo("galeria")}}>Galería</button>}{visible("events")&&<button className={"nav-link" + (view === "events" ? " active" : "")} onClick={()=>goTo("events")}>Eventos</button>}{identity?.admin&&<><button className={"nav-link" + (view === "admin" ? " active" : "")} onClick={() => goTo("admin")}>Control</button><a className="nav-link visitor-link" href="/?vista=visitante">Vista visitante</a><a className="nav-link visitor-link" href="/?vista=alien">Vista AL13N5</a></>}
+            {visible("lab")&&<button className={"nav-link"+(view==="galeria"?" active":"")} onClick={()=>{goTo("galeria")}}>Galería</button>}{visible("events")&&<button className={"nav-link" + (view === "events" ? " active" : "")} onClick={()=>goTo("events")}>Eventos</button>}{identity?.admin&&<><button className={"nav-link" + (view === "admin" ? " active" : "")} onClick={() => goTo("admin")}>Control</button><a className="nav-link visitor-link" href={import.meta.env.BASE_URL+"?vista=visitante"}>Vista visitante</a><a className="nav-link visitor-link" href={import.meta.env.BASE_URL+"?vista=alien"}>Vista AL13N5</a></>}
           </nav>
           <button className={"crew-category "+(alienAccess?"crew-privileged":"")} title="Mi acceso" onClick={()=>goTo("access")}>{category} · Mi acceso</button><button className="cart-btn" onClick={openDrawer} aria-label="Carrito">
             <ShoppingBag size={18} />
@@ -1159,7 +1159,7 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
       )}
 
       {view === "admin" && identity?.admin && (
-        identity?.admin?<Control defaults={DEFAULT_CONTENT} store={store} role={identity.role} onAgenda={()=>goTo("events")} onLab={()=>{setSelectedLab(null);goTo("labWorkspace")}} onSave={refreshContent} onStore={async next=>{const r=await fetch('/api/admin/store',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});if(!r.ok)throw Error("No se pudo guardar");setStore(next)}} stats={<AdminPanel store={store} onReset={resetDemo}/>}/>:<div className="container" style={{paddingTop:40}}><h2>Acceso restringido</h2><p>Inicia sesión con una cuenta autorizada.</p><a className="btn btn-outline" href="/signin-with-chatgpt?return_to=/" target="_top">Iniciar sesión</a></div>
+        identity?.admin?<Control defaults={DEFAULT_CONTENT} store={store} role={identity.role} onAgenda={()=>goTo("events")} onLab={()=>{setSelectedLab(null);goTo("labWorkspace")}} onSave={refreshContent} onStore={async next=>{if(adminPreview){await saveStore(next);setStore(next);return}const r=await fetch('/api/admin/store',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});if(!r.ok)throw Error("No se pudo guardar");setStore(next)}} stats={<AdminPanel store={store} onReset={resetDemo}/>}/>:<div className="container" style={{paddingTop:40}}><h2>Acceso restringido</h2><p>Inicia sesión con una cuenta autorizada.</p><a className="btn btn-outline" href="/signin-with-chatgpt?return_to=/" target="_top">Iniciar sesión</a></div>
       )}
 
       {view !== "admin" && (

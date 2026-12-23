@@ -49,3 +49,7 @@ El script solo solicita columnas C, E:G y K:L de AL13N5 y exporta nombre, númer
 
 
 En la hoja AL13N5, completa K (Actividad pública) y L (Contacto público HTTPS) para cada ficha. Estos dos campos son expresamente públicos. El 00 se muestra como un directorio de mando, sin conceder una nueva membresía o rol del servidor. El botón de contacto abre el chat general con un borrador, no un mensaje privado; si el perfil dispone de un enlace público HTTPS, también aparece. El carrusel usa todas las publicaciones y ofertas públicas del Worker, sin alterar sus permisos.
+
+## Vista de prueba de alienador
+
+`?vista=alienador` abre el panel AL13NAD0R35 como superadministrador de demostración. Las solicitudes, códigos, roles, medios y demás cambios son ficticios y se guardan exclusivamente en memoria de la sesión. No concede permisos reales ni sustituye un servidor autenticado. Al recargar se reinicia la demostración.
