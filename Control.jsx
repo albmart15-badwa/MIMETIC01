@@ -19,13 +19,13 @@ const tabs=[
 ];
 const schemas={
  music:[['title','Título'],['artist','Artista'],['kind','Formato','select',['Lanzamiento','Sesión','Artista','Vídeo','Beat','Otro']],['description','Descripción','textarea'],['image','Portada','image'],['audio','Audio','audio'],['url','Enlace externo','url'],['published','Publicado','check']],
- studios:[['name','Nombre'],['activity','Actividad','textarea'],['owner','Responsable'],['email','Correo de ChatGPT del responsable','email'],['code','Código de acceso'],['enabled','Acceso habilitado','check']],
- labMembers:[['name','Nombre'],['email','Correo de ChatGPT','email'],['studioId','Estudio vinculado','studio'],['relation','Relación','select',['Responsable','Colaborador','Integrante','Artista','Técnico']],['enabled','Acceso habilitado','check']],
+ studios:[['name','Nombre'],['activity','Actividad','textarea'],['owner','Responsable'],['email','Correo electrónico del responsable','email'],['code','Código de acceso'],['enabled','Acceso habilitado','check']],
+ labMembers:[['name','Nombre'],['email','Correo electrónico','email'],['studioId','Estudio vinculado','studio'],['relation','Relación','select',['Responsable','Colaborador','Integrante','Artista','Técnico']],['enabled','Acceso habilitado','check']],
  products:[['name','Nombre'],['sku','Referencia'],['price','Precio (€)','number'],['quantity','Unidades','number'],['image','Imagen','image'],['stock','Disponible','check'],['exclusive','Exclusivo AL13N5','check'],['published','Publicado','check']],
  food:[['name','Producto'],['description','Descripción','textarea'],['price','Precio (€)','number'],['quantity','Stock','number'],['image','Fotografía','image'],['published','Publicado','check']],
  events:[['title','Nombre'],['audience','Acceso al evento','select',['AL13N5','INEFABLECARD']],['date','Fecha','date'],['location','Lugar'],['description','Descripción','textarea'],['image','Cartel','image'],['url','Enlace de entradas','url'],['published','Publicado','check']],
  vipMembers:[['name','Nombre'],['email','Correo','email'],['status','Estado','select',['Activa','Pendiente','Cancelada']],['expires','Vencimiento','date']],
- users:[['name','Nombre'],['email','Correo de ChatGPT','email'],['role','Rol','select',['admin','superadmin','visitor']],['enabled','Acceso al rol habilitado','check']]
+ users:[['name','Nombre'],['email','Correo electrónico','email'],['role','Rol','select',['admin','superadmin','visitor']],['enabled','Acceso al rol habilitado','check']]
 };
 const starter={
  music:{title:'',artist:'',kind:'Lanzamiento',published:false},

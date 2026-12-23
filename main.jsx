@@ -1,6 +1,7 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.jsx';
+import {AuthPage} from './Auth.jsx';
 import NfcProfile from './NfcProfile.jsx';
 const viewMode=new URLSearchParams(location.search).get('vista');
 const previewMode=viewMode==='visitante'||viewMode==='alien'||viewMode==='alienador';
@@ -19,4 +20,4 @@ window.storage={
  async delete(k){if(previewMode){previewStorage.delete(k);return}localStorage.removeItem('mimetic:'+k)}
 };
 const profileId=new URLSearchParams(location.search).get('perfil');
-createRoot(document.getElementById('root')).render(profileId!==null?<NfcProfile id={profileId}/>:<App visitorPreview={viewMode==="visitante"} alienPreview={viewMode==="alien"} adminPreview={viewMode==="alienador"} initialSection={new URLSearchParams(location.search).get("seccion")}/>);
+createRoot(document.getElementById('root')).render(profileId!==null?<NfcProfile id={profileId}/>:new URLSearchParams(location.search).get("seccion")==="login"?<AuthPage/>:<App visitorPreview={viewMode==="visitante"} alienPreview={viewMode==="alien"} adminPreview={viewMode==="alienador"} initialSection={new URLSearchParams(location.search).get("seccion")}/>);

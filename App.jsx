@@ -1,3 +1,4 @@
+import {loginUrl} from './Auth.jsx';
 import React, { useState, useEffect, useMemo } from "react";
 import Radar from "./cockpit";
 import Control from "./Control";
@@ -1159,7 +1160,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
       )}
 
       {view === "admin" && identity?.admin && (
-        identity?.admin?<Control defaults={DEFAULT_CONTENT} store={store} role={identity.role} onAgenda={()=>goTo("events")} onLab={()=>{setSelectedLab(null);goTo("labWorkspace")}} onSave={refreshContent} onStore={async next=>{if(adminPreview){await saveStore(next);setStore(next);return}const r=await fetch('/api/admin/store',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});if(!r.ok)throw Error("No se pudo guardar");setStore(next)}} stats={<AdminPanel store={store} onReset={resetDemo}/>}/>:<div className="container" style={{paddingTop:40}}><h2>Acceso restringido</h2><p>Inicia sesión con una cuenta autorizada.</p><a className="btn btn-outline" href="/signin-with-chatgpt?return_to=/" target="_top">Iniciar sesión</a></div>
+        identity?.admin?<Control defaults={DEFAULT_CONTENT} store={store} role={identity.role} onAgenda={()=>goTo("events")} onLab={()=>{setSelectedLab(null);goTo("labWorkspace")}} onSave={refreshContent} onStore={async next=>{if(adminPreview){await saveStore(next);setStore(next);return}const r=await fetch('/api/admin/store',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});if(!r.ok)throw Error("No se pudo guardar");setStore(next)}} stats={<AdminPanel store={store} onReset={resetDemo}/>}/>:<div className="container" style={{paddingTop:40}}><h2>Acceso restringido</h2><p>Inicia sesión con una cuenta autorizada.</p><a className="btn btn-outline" href={loginUrl()} target="_top">Iniciar sesión</a></div>
       )}
 
       {view !== "admin" && (
@@ -1433,7 +1434,7 @@ function AdminPanel({ store, onReset }) {
       </button>
 
       <div className="note-box">
-        Los pedidos e ingresos corresponden a operaciones simuladas. El panel requiere una cuenta autorizada de ChatGPT.
+        Los pedidos e ingresos corresponden a operaciones simuladas. El panel requiere una cuenta autorizada de MIMETIC.
       </div>
     </div>
   );

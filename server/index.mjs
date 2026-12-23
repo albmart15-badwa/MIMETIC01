@@ -1,0 +1,124 @@
+import http from 'node:http';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync,mkdirSync,writeFileSync,existsSync,createReadStream,statSync} from 'node:fs';
+import {resolve,extname} from 'node:path';
+import {randomBytes,randomUUID,createHash,scrypt as scryptCallback,timingSafeEqual} from 'node:crypto';
+import {promisify} from 'node:util';
+import {Readable} from 'node:stream';
+import {DEFAULT_CONTENT} from './defaults.mjs';
+const scrypt=promisify(scryptCallback), port=Number(process.env.PORT||3000);
+const origin=new URL(process.env.PUBLIC_URL|| (process.env.RAILWAY_PUBLIC_DOMAIN?'https://'+process.env.RAILWAY_PUBLIC_DOMAIN:'http://127.0.0.1:'+port)).origin;
+const dir=resolve(process.env.DATA_DIR||'data'),dist=resolve('dist');
+mkdirSync(dir,{recursive:true});mkdirSync(dir+'/media',{recursive:true});
+const db=new DatabaseSync(dir+'/mimetic.sqlite');
+db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY)');
+function transaction(fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}
+for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())if(!db.prepare('SELECT name FROM _migrations WHERE name=?').get(f))transaction(()=>{db.exec(readFileSync('drizzle/'+f,'utf8'));db.prepare('INSERT INTO _migrations VALUES (?)').run(f)});
+db.exec(`CREATE TABLE IF NOT EXISTS accounts (email TEXT PRIMARY KEY, id TEXT NOT NULL, name TEXT NOT NULL, salt TEXT, password_hash TEXT, invite_hash TEXT UNIQUE, invite_expires INTEGER);
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mail_tokens (token_hash TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS bootstrap (id INTEGER PRIMARY KEY);`);
+const sha=v=>createHash('sha256').update(v).digest('hex'), token=()=>randomBytes(32).toString('base64url'), emailOf=v=>String(v||'').trim().toLowerCase(), validEmail=v=>v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+const now=()=>Date.now(), day=86400000;
+if(!db.prepare('SELECT id FROM bootstrap WHERE id=1').get())transaction(()=>{
+ const invites=JSON.parse(process.env.MIMETIC_BOOTSTRAP_INVITES||'[]');
+ const config=structuredClone(DEFAULT_CONTENT);
+ config.web.footer='MIMETIC / MÚSICA INHUMANA — Nave experimental.';
+ config.studios.unshift({id:0,num:'00',name:'Nave nodriza',owner:'Javi Parra',activity:'Puente de mando',enabled:true});
+ for(const a of invites){
+  const email=emailOf(a.email); if(!validEmail(email)||! /^[a-f0-9]{64}$/.test(a.tokenHash))throw Error('Invitación inicial inválida');
+  db.prepare('INSERT INTO accounts VALUES (?,?,?,NULL,NULL,?,?)').run(email,randomUUID(),a.name,a.tokenHash,now()+7*day);
+  if(a.role==='admin')config.users.push({id:randomUUID(),name:a.name,email,role:'admin',enabled:true});
+  if(a.studio!==undefined){const st=config.studios.find(s=>String(s.id)===String(a.studio));if(st){st.owner=a.name;config.labMembers.push({id:randomUUID(),name:a.name,email,studioId:st.id,relation:'Responsable',enabled:true})}}
+ }
+ if(!db.prepare("SELECT id FROM mimetic_records WHERE id='config'").get())db.prepare('INSERT INTO mimetic_records(id,payload,updated_at) VALUES (?,?,?)').run('config',JSON.stringify(config),new Date().toISOString());
+ db.prepare('INSERT INTO bootstrap VALUES (1)').run();
+});
+const source=readFileSync('worker/index.mjs','utf8').replace("import {assets} from './assets.mjs';","const assets={};");
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const keyPath=k=>{if(!/^[a-f0-9-]{36}$/.test(k))throw Error('Invalid media key');return dir+'/media/'+k};
+const env={MIMETIC_OWNER_EMAIL:process.env.MIMETIC_OWNER_EMAIL,DB:{
+ prepare(sql){const stmt=db.prepare(sql);const bind=(...args)=>({first:()=>stmt.get(...args)||null,all:()=>({results:stmt.all(...args)}),run:()=>stmt.run(...args)});return {...bind(),bind}},
+ batch(stmts){return transaction(()=>stmts.map(stmt=>stmt.run()))}
+},BUCKET:{
+ async put(key,stream,opts){const chunks=[];for await(const c of stream)chunks.push(c);const path=keyPath(key);writeFileSync(path,Buffer.concat(chunks));writeFileSync(path+'.type',opts.httpMetadata.contentType)},
+ async get(key){const path=keyPath(key);if(!existsSync(path)||!existsSync(path+'.type'))return null;return {body:Readable.toWeb(createReadStream(path)),writeHttpMetadata(h){h.set('Content-Type',readFileSync(path+'.type','utf8'))}}}
+}};
+const json=(obj,status=200,headers={})=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store',...headers}});
+const cookie=(value,maxAge)=>'mimetic_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+maxAge+(origin.startsWith('https:')?'; Secure':'');
+function session(a){const t=token();db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(sha(t),a.email,now()+30*day);return json({ok:true},200,{'Set-Cookie':cookie(t,30*86400)})}
+function readSession(h){const t=(h.get('cookie')||'').match(/(?:^|;\s*)mimetic_session=([\w-]{43})(?:;|$)/)?.[1];return t?{hash:sha(t),account:db.prepare('SELECT a.* FROM sessions s JOIN accounts a ON a.email=s.email WHERE s.token_hash=? AND s.expires>?').get(sha(t),now())}:{}}
+const attempts=new Map();function limited(key,max){const t=now();for(const [k,v] of attempts)if(v.until<t)attempts.delete(k);const v=attempts.get(key)||{count:0,until:t+900000};v.count++;attempts.set(key,v);return v.count>max}
+const mailEnabled=!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+async function auth(req,path,account,sess,ip){
+ if(path==='/api/auth/config'&&req.method==='GET')return json({mailEnabled});
+ if(req.method!=='POST')return json({error:'Método no permitido'},405);
+ if(req.headers.get('origin')!==origin)return json({error:'Origen no autorizado'},403);
+ if(path==='/api/auth/logout'){if(sess.hash)db.prepare('DELETE FROM sessions WHERE token_hash=?').run(sess.hash);return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
+ if(limited('ip:'+ip,60))return json({error:'Demasiados intentos. Espera 15 minutos.'},429);
+ let b;try{b=await req.json()}catch{return json({error:'Datos inválidos'},400)}
+ const email=emailOf(b.email),pw=String(b.password||'');
+ if(path==='/api/auth/login'){
+  if(limited('login:'+email,8))return json({error:'Demasiados intentos.'},429);
+  const a=db.prepare('SELECT * FROM accounts WHERE email=?').get(email);
+  if(pw.length>256)return json({error:'Credenciales incorrectas'},401);
+  const h=await scrypt(pw,a?.salt||'dummy-salt',64);
+  if(!a?.password_hash||!timingSafeEqual(h,Buffer.from(a.password_hash,'hex')))return json({error:'Credenciales incorrectas'},401);
+  return session(a);
+ }
+ if(path==='/api/auth/activate'){
+  if(pw.length<12||pw.length>256)return json({error:'Usa entre 12 y 256 caracteres.'},400);
+  const hash=sha(String(b.token||'')),a=db.prepare('SELECT * FROM accounts WHERE invite_hash=? AND invite_expires>? AND password_hash IS NULL').get(hash,now());
+  if(!a)return json({error:'Invitación inválida o caducada.'},400);
+  const salt=randomBytes(16).toString('hex'),h=await scrypt(pw,salt,64);
+  const r=db.prepare('UPDATE accounts SET salt=?,password_hash=?,invite_hash=NULL,invite_expires=NULL WHERE email=? AND invite_hash=? AND password_hash IS NULL AND invite_expires>?').run(salt,h.toString('hex'),a.email,hash,now());
+  return r.changes===1?session(a):json({error:'Invitación ya utilizada.'},400);
+ }
+ if(path==='/api/auth/invite'){
+  const access=await (await worker.fetch(new Request(origin+'/api/me',{headers:req.headers}),env)).json();
+  if(!access.admin)return json({error:'Acceso restringido'},403);
+  if(!validEmail(email))return json({error:'Correo inválido'},400);
+  if(db.prepare('SELECT email FROM accounts WHERE email=?').get(email))return json({error:'Ya existe una cuenta o una invitación para este correo.'},409);
+  const cfg=JSON.parse(db.prepare("SELECT payload FROM mimetic_records WHERE id='config'").get().payload);
+  const grant=db.prepare('SELECT * FROM beta_access WHERE email=?').get(email);
+  if(!access.superadmin&&(email===emailOf(env.MIMETIC_OWNER_EMAIL)||cfg.users?.some(u=>emailOf(u.email)===email&&['admin','superadmin'].includes(u.role))||grant?.category==='AL13NAD0R35'))return json({error:'Solo superadministración puede invitar a administradores.'},403);
+  const t=token();db.prepare('INSERT INTO accounts VALUES (?,?,?,NULL,NULL,?,?)').run(email,randomUUID(),String(b.name||email.split('@')[0]).slice(0,100),sha(t),now()+7*day);
+  return json({link:origin+'/?seccion=login#activar='+t});
+ }
+ if(path==='/api/auth/request'){
+  if(!mailEnabled)return json({error:'El correo automático todavía no está configurado.'},503);
+  if(!validEmail(email))return json({error:'Correo inválido'},400);
+  if(limited('mail:'+email,3))return json({ok:true});
+  const t=token();db.prepare('INSERT INTO mail_tokens VALUES (?,?,?)').run(sha(t),email,now()+900000);
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[email],subject:'Acceso a MIMETIC',text:'Entra en MIMETIC: '+origin+'/?seccion=login#correo='+t+' (15 minutos)'})});
+  if(!r.ok)console.error('No se pudo enviar correo:',r.status);
+  return json({ok:true});
+ }
+ if(path==='/api/auth/verify'){
+  const hash=sha(String(b.token||''));
+  const a=transaction(()=>{const row=db.prepare('SELECT * FROM mail_tokens WHERE token_hash=? AND expires>?').get(hash,now());if(!row)return null;db.prepare('DELETE FROM mail_tokens WHERE token_hash=?').run(hash);db.prepare('INSERT OR IGNORE INTO accounts(email,id,name) VALUES (?,?,?)').run(row.email,randomUUID(),row.email.split('@')[0]);return db.prepare('SELECT * FROM accounts WHERE email=?').get(row.email)});
+  return a?session(a):json({error:'Enlace inválido o caducado'},400);
+ }
+ return json({error:'No encontrado'},404);
+}
+const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.json':'application/json','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
+const server=http.createServer(async (incoming,res)=>{
+ res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Robots-Tag','noindex, nofollow');
+ try{
+  const url=new URL(incoming.url,origin),path=decodeURIComponent(url.pathname),method=incoming.method;
+  if(path==='/api/health'){res.setHeader('Content-Type','application/json');return res.end('{"ok":true}')}
+  if(path.startsWith('/api/')||path.startsWith('/media/')){
+   const h=new Headers();for(const [k,v] of Object.entries(incoming.headers))if(!k.startsWith('oai-authenticated-')&&v!==undefined)h.set(k,Array.isArray(v)?v.join(', '):v);
+   const sess=readSession(h),a=sess.account;
+   if(a){h.set('oai-authenticated-user-id',a.id);h.set('oai-authenticated-user-email',a.email);h.set('oai-authenticated-user-full-name',encodeURIComponent(a.name));h.set('oai-authenticated-user-full-name-encoding','percent-encoded-utf-8')}
+   let body; if(!['GET','HEAD'].includes(method)){const chunks=[];let len=0;for await(const c of incoming){len+=c.length;if(len>28*1024*1024){res.writeHead(413);res.end();return}chunks.push(c)}body=Buffer.concat(chunks)}
+   const req=new Request(origin+url.pathname+url.search,{method,headers:h,...(body?{body}:{})});
+   const r=path.startsWith('/api/auth/')?await auth(req,path,a,sess,incoming.socket.remoteAddress):await worker.fetch(req,env);
+   res.writeHead(r.status,Object.fromEntries(r.headers));if(r.body)Readable.fromWeb(r.body).pipe(res);else res.end();return;
+  }
+  if(!['GET','HEAD'].includes(method)||path.split('/').some(s=>s.startsWith('.'))||path.startsWith('/server/')||path==='/server'){res.writeHead(404);res.end();return}
+  let file=resolve(dist,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(dist+'/')||!existsSync(file)||!statSync(file).isFile()){res.writeHead(404);res.end();return}
+  res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.setHeader('Cache-Control',path.startsWith('/assets/')?'public,max-age=31536000,immutable':'no-cache');if(method==='HEAD')res.end();else createReadStream(file).pipe(res);
+ }catch(e){console.error('Request error',e.message);if(!res.headersSent)res.writeHead(500,{'Content-Type':'application/json'});res.end('{"error":"Error del servidor"}')}
+});
+server.listen(port,'0.0.0.0',()=>console.log('MIMETIC listening on port '+port));
