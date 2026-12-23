@@ -13,19 +13,85 @@ export function arrangeStudios(studios){
  for(const st of unplaced){const i=slots.indexOf(null);if(i<0)break;slots[i]=st}return slots;
 }
 export function studioNumber(studio){return studio&&String(studio.num??'').trim()!==''?Number(studio.num):Number(studio?.id)}
+
 export default function ShipPlan({studios,selected=null,onSelect,allowed=null,privateMode=false,crew:providedCrew}){
  const slots=arrangeStudios(studios),ids=allowed===null?null:new Set(allowed.map(String));
  const own=useCrew(),crew=providedCrew??own.crew,at=num=>crew.filter(m=>m.studio===num);
  const command=(studios||[]).find(s=>studioNumber(s)===0)||{id:0,num:'00',name:'Nave nodriza',enabled:true};
- function room(st,n){
+ function room(st,n,bridge=false){
   const number=String(n).padStart(2,'0'), enabled=!!st&&st.enabled!==false,canSelect=enabled&&(ids===null||ids.has(String(st.id))),active=!!st&&selected!==null&&same(st.id,selected);
   const name=st?.name||'Sin asignar',people=at(n),aliens=people.map(m=>m.name).join(' · ');
-  return <button key={n} type="button" className={'deck-room '+(n===0?'deck-command ':'')+(active?'deck-selected ':'')+(!canSelect?'deck-locked':'')} aria-label={name+(aliens?' — '+aliens:'')+(!canSelect?' (sin acceso)':'')} aria-pressed={active} disabled={!canSelect} onClick={()=>onSelect(st.id)} title={aliens?name+': '+aliens:name}><span className="deck-room-number">{number}</span><span className="deck-room-name">{n===0?'NAVE NODRIZA':name}</span>{aliens&&<span className="deck-room-crew">{aliens}</span>}{!canSelect&&<Lock size={12} className="deck-room-icon"/>}{canSelect&&<ArrowUpRight size={12} className="deck-room-icon"/>}</button>
+  return <button key={n} type="button" className={'vessel-room '+(bridge?'vessel-command ':'')+(active?'vessel-selected ':'')+(!canSelect?'vessel-locked':'')} aria-label={(bridge?'Estudio 00, Puente de mando':name)+(aliens?' — '+aliens:'')+(!canSelect?' (sin acceso)':'')} aria-pressed={active} disabled={!canSelect} onClick={()=>onSelect(st.id)} title={aliens?name+': '+aliens:name}>
+   {bridge&&<div className="vessel-windows" aria-hidden="true"><i/><i/><i/></div>}
+   <span className="vessel-room-number">{number}</span><span className="vessel-room-name">{bridge?'PUENTE DE MANDO':name}</span>{aliens&&<span className="vessel-room-crew">{aliens}</span>}{bridge&&people.some(m=>m.leader)&&<small className="vessel-captain">LÍDER DE LA NAVE</small>}
+   {canSelect?<ArrowUpRight size={12} className="vessel-room-icon"/>:<Lock size={12} className="vessel-room-icon"/>}
+  </button>
  }
- return <section className="ship-plan two-deck-plan" aria-label="Plano de Mimetic Lab, dos plantas y nave nodriza">
-  <header className="ship-plan-title"><div><div className="eyebrow">MIMETIC LAB / VISTA SUPERIOR</div><h3>Plano de la nave</h3></div><div className="ship-plan-meta"><span><Radio size={13}/> {slots.filter(Boolean).length} / 20 ESTUDIOS</span><span>2 PLANTAS · MANDO 00</span></div></header>
-  <div className="deck-floor deck-floor-upper"><div className="deck-floor-header"><strong>PLANTA SUPERIOR</strong><span>00 — 09</span></div><div className="deck-floor-hull"><div className="deck-grid deck-grid-upper">{room(command,0)}{slots.slice(0,9).map((st,i)=>room(st,i+1))}</div><div className="deck-corridor"><i/><span>PUENTE DE MANDO / CUBIERTA A</span><i/></div></div></div>
-  <div className="deck-floor deck-floor-lower"><div className="deck-floor-header"><strong>PLANTA INFERIOR</strong><span>10 — 20</span></div><div className="deck-floor-hull"><div className="deck-corridor"><i/><span>CUBIERTA B / NÚCLEO SONORO</span><i/></div><div className="deck-grid deck-grid-lower">{slots.slice(9).map((st,i)=>room(st,i+10))}</div></div></div>
+ function corridor(label){return <div className="vessel-corridor"><i/><span>{label}</span><i/></div>}
+ function engine(){return <aside className="vessel-engine"><div className="vessel-reactor" aria-hidden="true"><i/><i/><i/></div><strong>SALA DE MOTORES</strong><span>PROPULSIÓN</span></aside>}
+ function deck(lower){
+  const first=lower?9:0,split=lower?15:5,end=lower?20:9;
+  return <div className={'vessel-deck '+(lower?'vessel-lower':'vessel-upper')}><header className="vessel-deck-header"><strong>{lower?'CUBIERTA B · PLANTA INFERIOR':'CUBIERTA A · PLANTA SUPERIOR'}</strong><span>{lower?'ESTUDIOS 10 — 20':'MANDO 00 · ESTUDIOS 01 — 09'}</span></header>
+   <div className="vessel-blueprint"><div className="vessel-orientation"><span>◀ PROA</span><span>POPA ▶</span></div><div className="vessel-silhouette"><div className="vessel-shell" aria-hidden="true"/><div className="vessel-inner-shell" aria-hidden="true"/><div className="vessel-content">
+    <div className="vessel-front">{lower?<div className="vessel-airlock"><i aria-hidden="true"/><span>ESCOTILLA</span><small>CUBIERTA A</small></div>:room(command,0,true)}</div>
+    <div className="vessel-mid"><div className="vessel-side-label">BABOR</div><div className="vessel-row">{slots.slice(first,split).map((st,i)=>room(st,first+i+1))}</div>{corridor('PASILLO CENTRAL')}<div className="vessel-row vessel-row-bottom">{slots.slice(split,end).map((st,i)=>room(st,split+i+1))}</div><div className="vessel-side-label">ESTRIBOR</div></div>
+    <div className="vessel-aft">{lower?engine():<div className="vessel-airlock"><i aria-hidden="true"/><span>ESCOTILLA</span><small>CUBIERTA B</small></div>}<div className="vessel-thrusters" aria-hidden="true"><i/><i/><i/></div></div>
+   </div></div></div></div>
+ }
+ return <section className="ship-plan two-deck-plan vessel-plan" aria-label="Plano de la nave MIMETIC, dos cubiertas, puente de mando y sala de motores">
+  <style>{vesselStyles}</style>
+  <header className="ship-plan-title"><div><div className="eyebrow">MIMETIC LAB / VISTA SUPERIOR</div><h3>Plano de la nave nodriza</h3></div><div className="ship-plan-meta"><span><Radio size={13}/> {slots.filter(Boolean).length} / 20 ESTUDIOS</span><span>2 CUBIERTAS · MANDO 00</span></div></header>
+  {deck(false)}{deck(true)}
   <footer className="ship-plan-footer"><div><span className="ship-legend"><i/> Estudio seleccionable</span><span className="ship-legend"><i className="ship-selected-legend"/> Seleccionado</span>{privateMode&&<span className="ship-legend"><Lock size={13}/> Sin permiso de gestión</span>}</div><span>{privateMode?'Selecciona un estudio autorizado':'Selecciona un estudio para explorar sus perfiles'}</span></footer>
  </section>
 }
+
+const vesselStyles=`
+.vessel-plan{background:#071311;border-color:#416756}
+.vessel-deck{margin:22px 0 25px;--rooms:5;--shell:#638d79;--panel:#152d24}
+.vessel-lower{--rooms:6;--shell:#5e9d9a;--panel:#142c2c}
+.vessel-deck-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font:700 11px var(--font-mono);color:#ccf0dc;letter-spacing:.08em;margin-bottom:8px}
+.vessel-deck-header span{color:#8eafa1;font-weight:400;font-size:10px}
+.vessel-blueprint{padding:9px 5px 13px;background:radial-gradient(ellipse at center,#1c3e30aa,transparent 68%),linear-gradient(90deg,#477a551a 1px,transparent 1px),linear-gradient(#477a551a 1px,transparent 1px),#080f0e;background-size:auto,24px 24px,24px 24px,auto;border:1px solid #2a473c;overflow:hidden}
+.vessel-orientation{display:flex;justify-content:space-between;padding:1px 9px 7px;color:#90b7a4;font:10px var(--font-mono);letter-spacing:.15em}
+.vessel-silhouette{position:relative;isolation:isolate;padding:30px 26px;--shape:polygon(0 50%,3% 30%,9% 15%,17% 15%,23% 2%,76% 2%,81% 12%,91% 12%,95% 22%,100% 22%,100% 78%,95% 78%,91% 88%,81% 88%,76% 98%,23% 98%,17% 85%,9% 85%,3% 70%)}
+.vessel-shell,.vessel-inner-shell{position:absolute;inset:0;clip-path:var(--shape);background:var(--shell);z-index:-2}
+.vessel-inner-shell{inset:2px;background:linear-gradient(180deg,#263f35,#0f211b 22%,#091712 50%,#132820 80%,#293e33);z-index:-1}
+.vessel-inner-shell::after{content:'';position:absolute;inset:8px;clip-path:var(--shape);background:repeating-linear-gradient(90deg,#739a7e20 0px 1px,transparent 1px 26px);border:1px solid #6f957555}
+.vessel-content{display:grid;grid-template-columns: minmax(108px,1.08fr) minmax(0,6fr) minmax(90px,1.1fr);align-items:center;gap:11px;position:relative}
+.vessel-mid{min-width:0}
+.vessel-row{display:grid;grid-template-columns:repeat(var(--rooms),minmax(0,1fr));gap:5px}
+.vessel-row-bottom{justify-content:center;grid-template-columns:repeat(calc(var(--rooms) - 1),minmax(0,1fr));padding-inline:7%}
+.vessel-room{position:relative;min-width:0;min-height:84px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:11px 3px 9px;gap:4px;background:linear-gradient(145deg,#2c4d3e,var(--panel));color:#dff5e7;border:1px solid #668c77;box-shadow:inset 0 0 0 3px #14281e;cursor:pointer}
+.vessel-room::after{content:'';position:absolute;bottom:-4px;left:34%;width:32%;height:6px;border:1px solid #8abe9f;background:#0c1a14;pointer-events:none}
+.vessel-row-bottom .vessel-room::after{top:-4px;bottom:auto}
+.vessel-room-number{font:800 clamp(18px,2.4cqw,28px) var(--font-mono);line-height:1;color:#e3fff0}
+.vessel-room-name{font:10px var(--font-mono);color:#b4d6c3;overflow-wrap:anywhere;line-height:1.15}
+.vessel-room-crew{font-size:11px;line-height:1.25;color:#effff5;max-width:100%;overflow-wrap:anywhere}
+.vessel-room-icon{position:absolute;right:4px;top:4px;color:#b1e3c2}
+.vessel-room:hover:not(:disabled),.vessel-room.vessel-selected{border-color:#b9ffcf;background:linear-gradient(145deg,#416e4f,#244934);box-shadow:inset 0 0 0 3px #446e52,0 0 16px #a0ffba38;z-index:2}
+.vessel-room:focus-visible{outline:2px solid #fff;outline-offset:3px;z-index:3}
+.vessel-room.vessel-locked{opacity:.55;cursor:not-allowed}
+.vessel-side-label{font:9px var(--font-mono);letter-spacing:.18em;color:#94b6a2;text-align:center;padding:3px}
+.vessel-corridor{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0;padding:13px 5px;background:#1a3b2b;border-block:1px solid #8cbf9f;font:10px var(--font-mono);color:#b9e8cb;text-align:center}
+.vessel-corridor i{height:3px;flex:1;background:repeating-linear-gradient(90deg,#b4f8c7 0 8px,#365e46 8px 17px);box-shadow:0 0 6px #9afa9f88}
+.vessel-front,.vessel-aft{position:relative;min-width:0}
+.vessel-command{width:100%;min-height:146px;padding:13px 8px;border-color:#d5c983;background:linear-gradient(145deg,#565a34,#243b2b);box-shadow:inset 0 0 0 3px #283b28}
+.vessel-command::after{bottom:auto;left:auto;right:-5px;top:44%;width:8px;height:20px}
+.vessel-command .vessel-room-name,.vessel-captain{color:#ffe8a3}
+.vessel-captain{font:8px var(--font-mono);line-height:1.15}
+.vessel-windows{display:flex;gap:3px;width:86%;margin:1px 0 5px}
+.vessel-windows i{height:13px;flex:1;border:1px solid #caffde;background:#66d7a47a;box-shadow:0 0 8px #afffcc70;transform:skewY(-7deg)}
+.vessel-airlock,.vessel-engine{min-height:100px;border:1px solid #73978b;background:linear-gradient(145deg,#273e35,#10231d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:9px 4px;text-align:center;color:#c0e0d0;font:10px var(--font-mono)}
+.vessel-airlock i{width:38px;height:30px;background:repeating-linear-gradient(45deg,#39554a 0 3px,#162a21 3px 7px);border:3px double #89c4a0}
+.vessel-airlock small,.vessel-engine span{font:9px var(--font-mono);color:#8dbeb0}
+.vessel-engine{border-color:#70d9d3;min-height:135px;color:#bcfff5;background:radial-gradient(ellipse at center,#1c6059,#102826 75%);box-shadow:inset 0 0 0 3px #102f2a}
+.vessel-engine strong{font:700 10px var(--font-mono);line-height:1.3}
+.vessel-reactor{display:flex;flex-direction:column;gap:4px;width:65%;margin:4px auto}
+.vessel-reactor i{height:15px;border:1px solid #b0f9f3;background:repeating-linear-gradient(90deg,#183d36 0 3px,#58e0d4 3px 6px,#225146 6px 9px);box-shadow:0 0 11px #63eee7aa}
+.vessel-thrusters{display:grid;gap:7px;position:absolute;right:-19px;top:50%;transform:translateY(-50%);width:15px}
+.vessel-thrusters i{height:19px;border:1px solid #64c8bc;background:linear-gradient(90deg,#37534f,#9afef4);box-shadow:7px 0 16px #52efdfb3}
+@container(max-width:850px){.vessel-silhouette{padding-inline:21px}.vessel-content{grid-template-columns:minmax(88px,1fr) minmax(0,6fr) minmax(76px,.9fr);gap:7px}.vessel-room{padding-inline:2px;min-height:84px}.vessel-room-name{font-size:9px}.vessel-room-crew{font-size:10px}}
+@container(max-width:660px){.vessel-deck{--rooms:3}.vessel-lower{--rooms:3}.vessel-silhouette{padding:38px 21px 31px;--shape:polygon(50% 0,72% 3%,92% 10%,92% 17%,99% 21%,99% 83%,91% 88%,91% 94%,70% 98%,30% 98%,9% 94%,9% 88%,1% 83%,1% 21%,8% 17%,8% 10%,28% 3%)}.vessel-content{display:flex;flex-direction:column;gap:12px}.vessel-front,.vessel-aft,.vessel-mid{width:100%}.vessel-front,.vessel-aft{max-width:220px}.vessel-command{min-height:116px}.vessel-command::after{bottom:-5px;top:auto;right:36%;width:28%;height:8px}.vessel-airlock{min-height:65px}.vessel-row-bottom{grid-template-columns:repeat(var(--rooms),minmax(0,1fr));padding:0}.vessel-engine{min-height:110px}.vessel-thrusters{position:relative;right:auto;top:auto;transform:none;width:80%;margin:4px auto 0;grid-template-columns:repeat(3,1fr)}.vessel-thrusters i{height:13px;background:linear-gradient(180deg,#37534f,#9afef4);box-shadow:0 6px 12px #52efdfb3}.vessel-orientation{justify-content:center}.vessel-orientation span:first-child{font-size:0}.vessel-orientation span:first-child::after{content:'▲ PROA / VISTA SUPERIOR';font-size:10px}.vessel-orientation span:last-child{display:none}.vessel-room-number{font-size:22px}}
+@container(max-width:350px){.vessel-deck,.vessel-lower{--rooms:2}.vessel-silhouette{padding-inline:15px}.vessel-corridor{font-size:9px}}
+`;
