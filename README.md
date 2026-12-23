@@ -37,3 +37,12 @@ El repositorio no contiene identificadores de alojamiento privado, credenciales,
 ## GitHub Pages (solo parte pública)
 
 `.github/workflows/pages.yml` compila el frontend y lo publica en GitHub Pages. Activar en Settings → Pages → Source: **GitHub Actions**. Sin el Worker no hay chat, login ni códigos AL13N5: solo se ve la parte pública con el contenido por defecto.
+
+
+## Tripulación pública desde Google Sheets
+
+El plano muestra la tripulación por estudio y el mando de la nave nodriza (00). `public/crew.json` contiene un listado inicial público de alias sin correo. Esto no concede acceso, no sustituye los códigos AL13N5 ni cambia roles del Worker.
+
+Para sincronizar automáticamente en GitHub Pages: habilita la API de Google Sheets en un proyecto de Google Cloud, crea una cuenta de servicio y comparte únicamente el registro privado con su correo como **lector**. En Settings → Secrets and variables → Actions añade `MIMETIC_SHEET_ID` (ID del documento) y `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` (JSON de credenciales). No guardes esos valores en el repositorio ni en Vite. El workflow actualiza el listado cada hora y al publicar. Sin los secretos se muestra el listado inicial.
+
+El script solo solicita columnas C y E:G de AL13N5 y exporta nombre, número de estudio y liderazgo; omite bajas, suspendidos, rechazados y pendientes. El estado vacío se trata como ficha de tripulación publicada, no como permiso de acceso. Los datos publicados son visibles por cualquiera con acceso a Pages; no publicar nombres privados en esta hoja de tripulación. No se lee la columna de correo ni las pestañas de administradores o socios.

@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
 permissions:
   contents: read
   pages: write
@@ -20,6 +22,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node scripts/sync-crew.mjs
+        env:
+          MIMETIC_SHEET_ID: ${{ secrets.MIMETIC_SHEET_ID }}
+          GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON }}
+      - run: node scripts/sync-crew.test.mjs
       - run: npx vite build
         env:
           PAGES_BASE: /${{ github.event.repository.name }}/
@@ -36,3 +43,4 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
