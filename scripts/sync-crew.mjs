@@ -1,15 +1,19 @@
-// Export only the intentionally public roster, never the emails or credentials.
+// Export only the intentionally public roster, never the private emails or credentials.
 import {createSign} from 'node:crypto';
 import {writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-export function publicCrew(names=[], assignments=[]){
+export function publicCrew(names=[], assignments=[], profiles=[]){
  const crew=[], seen=new Set();
  for(let i=0;i<names.length;i++){
   const name=String(names[i]?.[0]??'').trim().slice(0,100), [studio,relation,status]=assignments[i]||[];
   const m=/^Estudio\s+(\d{1,2})$/i.exec(String(studio??'').trim()), n=m?Number(m[1]):-1;
   if(!name||name.includes('@')||n<0||n>20||!['','activo','activa'].includes(String(status??'').trim().toLowerCase()))continue;
   const key=n+':'+name.toLowerCase();if(seen.has(key))continue;seen.add(key);
-  crew.push({name,studio:n,leader:n===0&&String(relation??'').trim().toLowerCase()==='líder de la nave nodriza'});
+  const [activity,contact]=profiles[i]||[], role=String(relation??'').trim().slice(0,100), description=String(activity??'').trim().slice(0,600), url=String(contact??'').trim().slice(0,1000);
+  const entry={name,studio:n,leader:n===0&&role.toLowerCase()==='líder de la nave nodriza'};
+  if(role)entry.relation=role;if(description)entry.activity=description;
+  if(/^https:\/\//i.test(url)&&!url.includes('@'))entry.contact=url;
+  crew.push(entry);
  }
  return {crew};
 }
@@ -28,10 +32,11 @@ async function main(){
  const service=JSON.parse(raw);if(!service.client_email||!service.private_key)throw Error('Credenciales de servicio incompletas.');
  const token=await accessToken(service), url=new URL('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'/values:batchGet');
  // Deliberately skip column D (email) and all internal identifiers.
- url.searchParams.append('ranges','AL13N5!C7:C');url.searchParams.append('ranges','AL13N5!E7:G');url.searchParams.set('valueRenderOption','FORMATTED_VALUE');
+ url.searchParams.append('ranges','AL13N5!C7:C');url.searchParams.append('ranges','AL13N5!E7:G');url.searchParams.append('ranges','AL13N5!K7:L');url.searchParams.set('valueRenderOption','FORMATTED_VALUE');
  const res=await fetch(url,{headers:{Authorization:'Bearer '+token}});if(!res.ok)throw Error('Google Sheets rechazó la lectura ('+res.status+').');
- const result=await res.json();if(result.valueRanges?.length!==2)throw Error('Respuesta inesperada de Google Sheets.');
- const roster=publicCrew(result.valueRanges[0].values,result.valueRanges[1].values);
+ const result=await res.json();if(result.valueRanges?.length!==3)throw Error('Respuesta inesperada de Google Sheets.');
+ const roster=publicCrew(result.valueRanges[0].values,result.valueRanges[1].values,result.valueRanges[2].values);
  await writeFile(new URL('../public/crew.json',import.meta.url),JSON.stringify(roster)+'\n');console.log('Tripulación pública actualizada: '+roster.crew.length+' registros.');
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)main().catch(e=>{console.error(e.message);process.exitCode=1;});
+

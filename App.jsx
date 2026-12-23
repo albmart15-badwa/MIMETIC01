@@ -5,7 +5,7 @@ import {MembershipPanel} from "./Beta";
 import Agenda from "./Agenda";
 import ShipPlan from "./ShipPlan";
 import {demoIdentity,demoFood,demoEvents} from "./alienDemo.mjs";
-import {useLabPublic,LabCards,Gallery,LabWorkspace} from "./Lab";
+import {useLabPublic,LabCards,Gallery,LabDirectory,LabWorkspace} from "./Lab";
 import "./cockpit.css";
 import {
   ShoppingBag, X, Plus, Minus, Check, Users, LayoutDashboard,
@@ -411,7 +411,8 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
   const [labTab,setLabTab]=useState("studio");
   const [content,setContent]=useState(alienPreview?{...DEFAULT_CONTENT,food:demoFood,events:demoEvents}:DEFAULT_CONTENT);
   const labPublic=useLabPublic();
-  const [selectedGallery,setSelectedGallery]=useState(null);
+  const [selectedDirectory,setSelectedDirectory]=useState(null);
+  const [contactDraft,setContactDraft]=useState("");
   const [selectedLab,setSelectedLab]=useState(null);
   const [accountIdentity,setIdentity]=useState(null);
   const identity=alienPreview?demoIdentity:visitorPreview?{role:"visitor",admin:false,vip:false,labMemberships:[],category:"NO SOCIO",alienAccess:false}:accountIdentity;
@@ -516,7 +517,7 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
   async function goTo(v) {
     if(v==="admin"&&!identity?.admin)return;
     setView(v);
-    if(v==="galeria"||v==="musica")labPublic.refresh();
+    if(v==="galeria"||v==="musica"||v==="labDirectory")labPublic.refresh();
     window.scrollTo({top:0,behavior:"instant"});
     const fresh = (await loadStore()) || store || JSON.parse(JSON.stringify(DEFAULT_STORE));
     const next = {
@@ -882,9 +883,9 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
             <button className={"nav-link" + (view === "inicio" ? " active" : "")} onClick={() => goTo("inicio")}>Puente de mando</button>
             {visible("music")&&<button className={"nav-link" + (view === "musica" ? " active" : "")} onClick={() => goTo("musica")}>Música inhumana</button>}
             {visible("shop")&&<button className={"nav-link" + (view === "tienda" ? " active" : "")} onClick={() => goTo("tienda")}>INEFABLE</button>}
-            {visible("lab")&&<button className={"nav-link" + ((view === "socios"||view==="labWorkspace") ? " active" : "")} onClick={() => {setSelectedGallery(null);goTo(canEnterLab?"labWorkspace":"galeria")}}>mimetic Lab</button>}
+            {visible("lab")&&<button className={"nav-link" + ((view === "socios"||view==="labWorkspace"||view==="labDirectory") ? " active" : "")} onClick={() => {setSelectedDirectory(null);goTo("labDirectory")}}>mimetic Lab</button>}
             {alienAccess&&visible("food")&&<button className={"nav-link"+(view==="foodInfo"?" active":"")} onClick={()=>goTo("foodInfo")}>mEATmetic</button>}{visible("vip")&&<button className={"nav-link" + (view === "vip" ? " active" : "")} onClick={() => goTo("vip")}>INEFABLECARD</button>}
-            {visible("lab")&&<button className={"nav-link"+(view==="galeria"?" active":"")} onClick={()=>{setSelectedGallery(null);goTo("galeria")}}>Galería</button>}{visible("events")&&<button className={"nav-link" + (view === "events" ? " active" : "")} onClick={()=>goTo("events")}>Eventos</button>}{identity?.admin&&<><button className={"nav-link" + (view === "admin" ? " active" : "")} onClick={() => goTo("admin")}>Control</button><a className="nav-link visitor-link" href="/?vista=visitante">Vista visitante</a><a className="nav-link visitor-link" href="/?vista=alien">Vista AL13N5</a></>}
+            {visible("lab")&&<button className={"nav-link"+(view==="galeria"?" active":"")} onClick={()=>{goTo("galeria")}}>Galería</button>}{visible("events")&&<button className={"nav-link" + (view === "events" ? " active" : "")} onClick={()=>goTo("events")}>Eventos</button>}{identity?.admin&&<><button className={"nav-link" + (view === "admin" ? " active" : "")} onClick={() => goTo("admin")}>Control</button><a className="nav-link visitor-link" href="/?vista=visitante">Vista visitante</a><a className="nav-link visitor-link" href="/?vista=alien">Vista AL13N5</a></>}
           </nav>
           <button className={"crew-category "+(alienAccess?"crew-privileged":"")} title="Mi acceso" onClick={()=>goTo("access")}>{category} · Mi acceso</button><button className="cart-btn" onClick={openDrawer} aria-label="Carrito">
             <ShoppingBag size={18} />
@@ -903,7 +904,7 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
               <p>{web.description}</p>
               <div className="mission-actions">
                 {visible("music")&&<button className="btn btn-primary" onClick={() => goTo("musica")}>Explorar frecuencias <span>◉</span></button>}
-                {visible("lab")&&<button className="btn btn-outline" onClick={() => {setSelectedLab(null);setSelectedGallery(null);goTo(canEnterLab?"labWorkspace":"galeria")}}>{canEnterLab?"Acceso AL13N5":"Explorar los estudios"}</button>}
+                {visible("lab")&&<button className="btn btn-outline" onClick={() => {setSelectedLab(null);setSelectedDirectory(null);goTo("labDirectory")}}>{canEnterLab?"Acceso AL13N5":"Explorar los estudios"}</button>}
               </div>
             </section>
             <div className="viewport-frame">
@@ -915,15 +916,15 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
           <div className="module-heading"><div><div className="eyebrow">NAVEGACIÓN</div><h2>Explora la nave</h2></div><div className="section-rule"/></div>
           <div className="module-grid">
             {visible("music")&&<button className="module main-module" onClick={()=>goTo("musica")}><div className="module-icon">◉</div><div><h3>Música inhumana</h3><p>Núcleo de Mimetic</p></div><span className="module-more">ABRIR</span></button>}
-            {visible("lab")&&<button className="module" onClick={()=>{setSelectedLab(null);setSelectedGallery(null);goTo(canEnterLab?"labWorkspace":"galeria")}}><div className="module-icon">▦</div><div><h3>mimetic Lab</h3><p>20 estudios · servicios y contenido</p></div><span className="module-more">{canEnterLab?"ACCESO":"EXPLORAR"}</span></button>}
+            {visible("lab")&&<button className="module" onClick={()=>{setSelectedLab(null);setSelectedDirectory(null);goTo("labDirectory")}}><div className="module-icon">▦</div><div><h3>mimetic Lab</h3><p>20 estudios · servicios y contenido</p></div><span className="module-more">{canEnterLab?"ACCESO":"EXPLORAR"}</span></button>}
             {visible("shop")&&<button className="module" onClick={()=>goTo("tienda")}><div className="module-icon">◇</div><div><h3>INEFABLE</h3><p>Ropa y diseños propios</p></div><span className="module-more">ABRIR</span></button>}
             {visible("food")&&<button className="module" onClick={()=>{setSocioBrand("meatmetic");goTo("foodInfo")}}><div className="module-icon">⊕</div><div><h3>mEATmetic</h3><p>Comida y restauración</p></div><span className="module-more">{alienAccess?"ABRIR":"SOLO AL13N5"}</span></button>}
             {visible("vip")&&<button className="module" onClick={()=>goTo("vip")}><div className="module-icon">▱</div><div><h3>INEFABLECARD</h3><p>Tarjeta VIP · {priceVIP} €/mes</p></div><span className="module-more">ABRIR</span></button>}
             {visible("events")&&<button className="module" onClick={()=>goTo("events")}><div className="module-icon">◈</div><div><h3>Eventos</h3><p>Fiestas y transmisiones</p></div><span className="module-more">{eventAccess?"ABRIR":"SOLO SOCIOS"}</span></button>}
           </div>
           {visible("lab")&&<section className="deck">
-            <div><div className="eyebrow">MAPA DE LA NAVE</div><h2>mimetic Lab</h2><p>Selecciona un estudio para ver su oferta de servicios y sus publicaciones.</p><div className="lab-switch"><button onClick={()=>{setSelectedGallery(null);goTo("galeria")}}>Galería de la nave</button><button onClick={()=>{setSelectedLab(null);goTo("labWorkspace")}}>{canEnterLab?"Acceso al Lab":"Área de miembros"}</button></div></div>
-            <ShipPlan studios={STUDIOS} onSelect={id=>{setSelectedGallery(id);goTo("galeria")}}/>
+            <div><div className="eyebrow">MAPA DE LA NAVE</div><h2>mimetic Lab</h2><p>Selecciona un estudio para ver su oferta de servicios y sus publicaciones.</p><div className="lab-switch"><button onClick={()=>{goTo("galeria")}}>Galería de la nave</button><button onClick={()=>{setSelectedLab(null);goTo("labWorkspace")}}>{canEnterLab?"Acceso al Lab":"Área de miembros"}</button></div></div>
+            <ShipPlan studios={STUDIOS} onSelect={id=>{setSelectedDirectory(id);goTo("labDirectory")}}/>
           </section>}
         </main>
       )}
@@ -935,10 +936,11 @@ export default function App({visitorPreview=false,alienPreview=false,initialSect
         </main>
       )}
 
-      {view === "galeria"&&<Gallery studios={STUDIOS} selected={selectedGallery} onSelect={setSelectedGallery} onBack={()=>goTo("inicio")} items={labPublic.items} loaded={labPublic.loaded} error={labPublic.error} onLab={()=>{setSelectedLab(selectedGallery);goTo("labWorkspace")}}/>}
-      {view === "labWorkspace"&&<><LabWorkspace identity={identity} studios={STUDIOS} initialStudio={selectedLab} initialTab={labTab} onAgenda={()=>goTo("events")} onBack={()=>goTo("inicio")} onPublished={labPublic.refresh}/>{!canEnterLab&&<div className="bridge"><MembershipPanel mode="alien" identity={identity} onChanged={refreshContent} simulation={simulation}/></div>}{identity?.labMemberships?.length>0&&<div className="bridge" style={{paddingTop:0}}><button className="btn btn-outline" onClick={()=>{setAlienStudio(STUDIOS.find(s=>String(s.id)===identity.labMemberships[0].id)?.id||identity.labMemberships[0].id);goTo("socios")}}>Áreas y beneficios AL13N5</button></div>}</>}
-      {view==="foodInfo"&&<main className="bridge"><div className="bridge-top"><button className="text-back" onClick={()=>goTo("inicio")}>‹ Puente de mando</button><span>mEATmetic / ÁREA INTERNA</span></div><div className="lab-gallery-title"><div><div className="eyebrow">MIMETIC</div><h1>mEATmetic</h1><p>{web.foodDescription}</p></div></div>{alienAccess?<section className="lab-section"><h2>Catálogo AL13N5</h2>{content.food.length?<MediaCards items={content.food} kind="food"/>:<p>Próximamente nuevos productos.</p>}</section>:<section className="control-panel"><h2><Lock size={18}/> Solo AL13N5</h2><p>El catálogo de comida y restauración es exclusivo de personas con estudio o vinculadas a uno de ellos.</p><button className="btn btn-outline" onClick={()=>{setSelectedGallery(null);goTo("galeria")}}>Conocer los estudios</button></section>}</main>}
-      {view==="events"&&<Agenda identity={identity} studios={STUDIOS} baseEvents={content.events} onBack={()=>goTo("inicio")} onChat={()=>{setLabTab("chat");goTo("labWorkspace")}}/>}
+      {view === "galeria"&&<Gallery studios={STUDIOS} onBack={()=>goTo("inicio")} items={labPublic.items} loaded={labPublic.loaded} error={labPublic.error} onLab={()=>{setSelectedDirectory(null);goTo("labDirectory")}}/>}
+      {view === "labDirectory"&&<LabDirectory studios={STUDIOS} selected={selectedDirectory} onSelect={setSelectedDirectory} onBack={()=>goTo("inicio")} identity={identity} items={labPublic.items} onGallery={()=>goTo("galeria")} onAccess={()=>goTo("access")} onManage={id=>{setContactDraft("");setLabTab("studio");setSelectedLab(id);goTo("labWorkspace")}} onContact={name=>{setContactDraft("Para "+name+": ");setLabTab("chat");setSelectedLab(null);goTo("labWorkspace")}}/>}
+      {view === "labWorkspace"&&<><LabWorkspace identity={identity} studios={STUDIOS} initialStudio={selectedLab} initialTab={labTab} initialMessage={contactDraft} onAgenda={()=>goTo("events")} onBack={()=>goTo("labDirectory")} onPublished={labPublic.refresh}/>{!canEnterLab&&<div className="bridge"><MembershipPanel mode="alien" identity={identity} onChanged={refreshContent} simulation={simulation}/></div>}{identity?.labMemberships?.length>0&&<div className="bridge" style={{paddingTop:0}}><button className="btn btn-outline" onClick={()=>{setAlienStudio(STUDIOS.find(s=>String(s.id)===identity.labMemberships[0].id)?.id||identity.labMemberships[0].id);goTo("socios")}}>Áreas y beneficios AL13N5</button></div>}</>}
+      {view==="foodInfo"&&<main className="bridge"><div className="bridge-top"><button className="text-back" onClick={()=>goTo("inicio")}>‹ Puente de mando</button><span>mEATmetic / ÁREA INTERNA</span></div><div className="lab-gallery-title"><div><div className="eyebrow">MIMETIC</div><h1>mEATmetic</h1><p>{web.foodDescription}</p></div></div>{alienAccess?<section className="lab-section"><h2>Catálogo AL13N5</h2>{content.food.length?<MediaCards items={content.food} kind="food"/>:<p>Próximamente nuevos productos.</p>}</section>:<section className="control-panel"><h2><Lock size={18}/> Solo AL13N5</h2><p>El catálogo de comida y restauración es exclusivo de personas con estudio o vinculadas a uno de ellos.</p><button className="btn btn-outline" onClick={()=>{setSelectedDirectory(null);goTo("labDirectory")}}>Conocer los estudios</button></section>}</main>}
+      {view==="events"&&<Agenda identity={identity} studios={STUDIOS} baseEvents={content.events} onBack={()=>goTo("inicio")} onChat={()=>{setContactDraft("");setLabTab("chat");goTo("labWorkspace")}}/>}
       {view === "socios" && (
         <div className="container" style={{ paddingTop: 50 }}>
           {!identity?.labMemberships?.length ? (
@@ -1436,3 +1438,4 @@ function AdminPanel({ store, onReset }) {
     </div>
   );
 }
+
