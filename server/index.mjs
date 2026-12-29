@@ -48,6 +48,22 @@ if(process.env.MIMETIC_INVITE_REFRESH)transaction(()=>{
   db.prepare('INSERT INTO applied_invite_refreshes VALUES(?)').run(hash);
  }
 });
+// Production owner-authorized role changes are private deployment variables and applied once.
+db.exec('CREATE TABLE IF NOT EXISTS applied_role_updates (revision TEXT PRIMARY KEY)');
+if(process.env.MIMETIC_ROLE_UPDATES)transaction(()=>{
+ for(const change of JSON.parse(process.env.MIMETIC_ROLE_UPDATES)){
+  const revision=String(change.revision||''),email=emailOf(change.email);
+  if(!/^[a-zA-Z0-9_-]{8,100}$/.test(revision)||!validEmail(email)||change.role!=='superadmin')throw Error('Actualización de rol inválida');
+  if(db.prepare('SELECT revision FROM applied_role_updates WHERE revision=?').get(revision))continue;
+  const row=db.prepare("SELECT payload FROM mimetic_records WHERE id='config'").get();
+  const config=JSON.parse(row.payload);
+  const target=config.users?.filter(u=>emailOf(u.email)===email&&u.enabled!==false&&['admin','superadmin'].includes(u.role))||[];
+  if(target.length!==1||!db.prepare('SELECT email FROM accounts WHERE email=?').get(email))throw Error('No existe una cuenta administrativa activa inequívoca para actualizar');
+  target[0].role='superadmin';
+  db.prepare("UPDATE mimetic_records SET payload=?,updated_at=? WHERE id='config'").run(JSON.stringify(config),new Date().toISOString());
+  db.prepare('INSERT INTO applied_role_updates VALUES(?)').run(revision);
+ }
+});
 const source=readFileSync('worker/index.mjs','utf8').replace("import {assets} from './assets.mjs';","const assets={};");
 const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const keyPath=k=>{if(!/^[a-f0-9-]{36}$/.test(k))throw Error('Invalid media key');return dir+'/media/'+k};

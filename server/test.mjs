@@ -7,7 +7,7 @@ const gorka='gorka@example.test',gorkaToken='test-gorka-invite',renewedToken='te
 const bridgeSecret='test-secret-which-is-longer-than-thirty-two-characters';
 const data=mkdtempSync(tmpdir()+'/mimetic-'),origin='http://127.0.0.1:41047',token='test-activation-unique',owner='owner@example.test';
 let child;
-async function start(){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,GMAIL_BRIDGE_SECRET:bridgeSecret,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')},{email:gorka,name:'Gor.kx',studio:5,role:'admin',tokenHash:createHash('sha256').update(gorkaToken).digest('hex')}]),MIMETIC_INVITE_REFRESH:JSON.stringify([{email:gorka,tokenHash:createHash('sha256').update(renewedToken).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
+async function start(){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,GMAIL_BRIDGE_SECRET:bridgeSecret,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')},{email:gorka,name:'Gor.kx',studio:5,role:'admin',tokenHash:createHash('sha256').update(gorkaToken).digest('hex')}]),MIMETIC_ROLE_UPDATES:JSON.stringify([{revision:'test-superadmin-1',email:gorka,role:'superadmin'}]),MIMETIC_INVITE_REFRESH:JSON.stringify([{email:gorka,tokenHash:createHash('sha256').update(renewedToken).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
 async function stop(){if(child&&!child.killed){child.kill();await new Promise(r=>child.once('exit',r))}}
 const req=(path,body,cookie='',headers={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
 try{
@@ -52,7 +52,7 @@ try{
  assert.equal((await req('/api/auth/activate',{token:gorkaToken,password:'password-gorka-old'})).status,400);
  const gorkaActivation=await req('/api/auth/activate',{token:renewedToken,password:'password-gorka-new'});assert.equal(gorkaActivation.status,200);
  const gorkaCookie=gorkaActivation.headers.get('set-cookie').split(';')[0];
- assert.equal((await (await req('/api/me',undefined,gorkaCookie)).json()).admin,true);
+ const gorkaAccess=await (await req('/api/me',undefined,gorkaCookie)).json();assert.equal(gorkaAccess.admin,true);assert.equal(gorkaAccess.superadmin,true);assert.equal(gorkaAccess.role,'superadmin');
  const own=(await (await req('/api/profiles',undefined,gorkaCookie)).json()).profiles[0];
  assert.equal(own.id,'gorka');
  assert.equal((await edit({...own,name:'Gor.kx editado',activity:'Producción musical',published:true,category:'NO SOCIO',studio:20,email:'fake@example.test'},gorkaCookie)).status,200);
@@ -66,6 +66,7 @@ try{
  assert.equal((await req('/api/auth/invite',{email:'test@example.test'},cookie)).status,200);
  assert.equal((await req('/server/index.mjs')).status,404);
  await stop();await start();
+ assert.equal((await (await req('/api/me',undefined,gorkaCookie)).json()).superadmin,true);
  assert.equal((await (await req('/crew.json')).json()).crew.find(p=>p.id==='gorka').name,'Gor.kx editado');
  assert.equal((await req('/api/auth/activate',{token:renewedToken,password:'password-gorka-again'})).status,400);
  assert.equal((await (await req('/api/me',undefined,cookie)).json()).admin,true);
