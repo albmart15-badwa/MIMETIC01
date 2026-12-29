@@ -8,10 +8,12 @@ const captain='captain@example.test',captainToken='test-captain-invite';
 const captainRole={revision:'test-captain-lab-1',email:captain,role:'lab_admin'};
 const newMember='new-alien@example.test',newToken='test-new-member-invite';
 const newInvite={revision:'test-member-001',email:newMember,name:'Test Alien',profileId:'test-alien',studio:10,category:'AL13N5',tokenHash:createHash('sha256').update(newToken).digest('hex')};
+const ferEmail='fer@example.test',ferToken='test-fer-activation';
+const ferInvite={revision:'test-fer-001',email:ferEmail,name:'Fer',profileId:'fer',studio:5,category:'AL13N5',tokenHash:createHash('sha256').update(ferToken).digest('hex')};
 const bridgeSecret='test-secret-which-is-longer-than-thirty-two-characters';
 const data=mkdtempSync(tmpdir()+'/mimetic-'),origin='http://127.0.0.1:41047',token='test-activation-unique',owner='owner@example.test';
 let child;
-async function start(provision=[],roleChanges=[]){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,GMAIL_BRIDGE_SECRET:bridgeSecret,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')},{email:gorka,name:'Gor.kx',studio:5,role:'admin',tokenHash:createHash('sha256').update(gorkaToken).digest('hex')},{email:captain,name:'Captain',studio:0,role:'admin',tokenHash:createHash('sha256').update(captainToken).digest('hex')}]),MIMETIC_MEMBER_INVITES:JSON.stringify(provision),MIMETIC_ROLE_UPDATES:JSON.stringify([{revision:'test-superadmin-1',email:gorka,role:'superadmin'},...roleChanges]),MIMETIC_INVITE_REFRESH:JSON.stringify([{email:gorka,tokenHash:createHash('sha256').update(renewedToken).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
+async function start(provision=[],roleChanges=[],existingInvites=[]){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,GMAIL_BRIDGE_SECRET:bridgeSecret,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')},{email:gorka,name:'Gor.kx',studio:5,role:'admin',tokenHash:createHash('sha256').update(gorkaToken).digest('hex')},{email:captain,name:'Captain',studio:0,role:'admin',tokenHash:createHash('sha256').update(captainToken).digest('hex')}]),MIMETIC_MEMBER_INVITES:JSON.stringify(provision),MIMETIC_EXISTING_PROFILE_INVITES:JSON.stringify(existingInvites),MIMETIC_ROLE_UPDATES:JSON.stringify([{revision:'test-superadmin-1',email:gorka,role:'superadmin'},...roleChanges]),MIMETIC_INVITE_REFRESH:JSON.stringify([{email:gorka,tokenHash:createHash('sha256').update(renewedToken).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
 async function stop(){if(child&&!child.killed){child.kill();await new Promise(r=>child.once('exit',r))}}
 const req=(path,body,cookie='',headers={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
 try{
@@ -77,7 +79,7 @@ try{
  assert.equal((await req('/api/auth/invite',{email:'test@example.test'},'')).status,403);
  assert.equal((await req('/api/auth/invite',{email:'test@example.test'},cookie)).status,200);
  assert.equal((await req('/server/index.mjs')).status,404);
- await stop();await start([newInvite],[captainRole]);
+ await stop();await start([newInvite],[captainRole],[ferInvite]);
  const captainActivation=await req('/api/auth/activate',{token:captainToken,password:'password-captain-123'});assert.equal(captainActivation.status,200);
  const captainCookie=captainActivation.headers.get('set-cookie').split(';')[0];
  const captainAccess=await (await req('/api/me',undefined,captainCookie)).json();
@@ -90,6 +92,13 @@ try{
  const capEvent=await req('/api/agenda',{title:'Captain event',date:'2027-01-03',time:'19:00',studioId:5,placeType:'inside',published:true},captainCookie);assert.equal(capEvent.status,200);
  assert.equal((await req('/api/lab/chat?channel=general',undefined,captainCookie)).status,200);
  assert.equal((await req('/api/lab/chat?channel=studio:5',undefined,captainCookie)).status,403);
+ const ferActivation=await req('/api/auth/activate',{token:ferToken,password:'password-fer-12345'});assert.equal(ferActivation.status,200);
+ const ferCookie=ferActivation.headers.get('set-cookie').split(';')[0];
+ const ferAccess=await (await req('/api/me',undefined,ferCookie)).json();assert.equal(ferAccess.category,'AL13N5');assert.equal(ferAccess.admin,false);assert.equal(ferAccess.superadmin,false);assert.deepEqual(ferAccess.labMemberships.map(m=>m.id),['5']);
+ const ferOwn=(await (await req('/api/profiles',undefined,ferCookie)).json()).profiles[0];assert.equal(ferOwn.id,'fer');assert.equal(ferOwn.name,'Fer editado');assert.equal(ferOwn.email,ferEmail);
+ assert.equal((await req('/api/lab/manage?studio=5',{title:'Fer own study',type:'publication',published:true},ferCookie)).status,200);
+ assert.equal((await req('/api/lab/manage?studio=10',{title:'Not authorized',type:'publication',published:true},ferCookie)).status,403);
+ assert.equal((await (await req('/crew.json')).json()).crew.filter(p=>p.id==='fer').length,1);
  const alienPublic=(await (await req('/crew.json')).json()).crew.find(p=>p.id==='test-alien');
  assert.equal(alienPublic.name,'Test Alien');assert.equal(alienPublic.studio,10);assert.equal(alienPublic.category,'AL13N5');assert.equal(alienPublic.email,undefined);
  const alienActivation=await req('/api/auth/activate',{token:newToken,password:'password-new-alien-123'});assert.equal(alienActivation.status,200);
@@ -99,7 +108,7 @@ try{
  assert.equal((await req('/api/lab/manage?studio=5',{title:'Not authorized',type:'publication',published:true},alienCookie)).status,403);
  assert.equal((await req('/api/beta/admin',undefined,alienCookie)).status,403);
  const alienProfile=(await (await req('/api/profiles',undefined,alienCookie)).json()).profiles[0];assert.equal(alienProfile.id,'test-alien');
- await stop();await start([newInvite],[captainRole]);
+ await stop();await start([newInvite],[captainRole],[ferInvite]);
  assert.equal((await req('/api/auth/activate',{token:newToken,password:'password-new-alien-456'})).status,400);
  assert.equal((await (await req('/api/me',undefined,alienCookie)).json()).category,'AL13N5');
  assert.equal((await (await req('/api/me',undefined,captainCookie)).json()).labAdmin,true);

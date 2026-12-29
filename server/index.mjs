@@ -148,19 +148,24 @@ const profiles=createProfiles({db,getRoster:()=>crewSync.publicRoster,getAccess,
 // Private, owner-authorized one-time member provisioning. Never store plaintext invitation tokens.
 // Membership is managed thereafter through the existing beta access administration.
 db.exec('CREATE TABLE IF NOT EXISTS applied_member_invites (revision TEXT PRIMARY KEY)');
-if(process.env.MIMETIC_MEMBER_INVITES)transaction(()=>{
- for(const entry of JSON.parse(process.env.MIMETIC_MEMBER_INVITES)){
+if(process.env.MIMETIC_MEMBER_INVITES||process.env.MIMETIC_EXISTING_PROFILE_INVITES)transaction(()=>{
+ const entries=[...JSON.parse(process.env.MIMETIC_MEMBER_INVITES||'[]'),...JSON.parse(process.env.MIMETIC_EXISTING_PROFILE_INVITES||'[]').map(entry=>({...entry,linkExisting:true}))];
+ for(const entry of entries){
   const revision=String(entry.revision||''),email=emailOf(entry.email),name=String(entry.name||'').trim(),id=String(entry.profileId||'');
   const hash=String(entry.tokenHash||''),studio=entry.studio;
   if(!/^[a-zA-Z0-9_-]{8,100}$/.test(revision)||!validEmail(email)||!name||name.length>100||name.includes('@')||! /^[a-z0-9-]{2,64}$/.test(id)||! /^[a-f0-9]{64}$/.test(hash)||!Number.isInteger(studio)||entry.category!=='AL13N5')throw Error('Alta de miembro inválida');
   if(db.prepare('SELECT revision FROM applied_member_invites WHERE revision=?').get(revision))continue;
   const config=JSON.parse(db.prepare("SELECT payload FROM mimetic_records WHERE id='config'").get().payload);
   if(!config.studios?.some(s=>s.id===studio&&s.enabled!==false))throw Error('El estudio solicitado no está activo');
-  if(email===emailOf(env.MIMETIC_OWNER_EMAIL)||config.users?.some(u=>emailOf(u.email)===email)||config.labMembers?.some(m=>emailOf(m.email)===email)||db.prepare('SELECT email FROM accounts WHERE email=?').get(email)||db.prepare('SELECT email FROM beta_access WHERE email=?').get(email)||db.prepare('SELECT id FROM profiles WHERE email=? OR id=? OR (legacy=? AND studio=?)').get(email,id,name.toLowerCase(),studio))throw Error('Ya existe una cuenta, membresía o ficha para esta alta');
+  const existingProfile=db.prepare('SELECT * FROM profiles WHERE id=?').get(id);
+  const linkExisting=entry.linkExisting===true;
+  if(linkExisting&&(!existingProfile||existingProfile.email!==null||existingProfile.studio!==studio||existingProfile.legacy!==name.toLowerCase()))throw Error('La ficha existente no coincide o ya tiene un correo vinculado');
+  if(email===emailOf(env.MIMETIC_OWNER_EMAIL)||config.users?.some(u=>emailOf(u.email)===email)||config.labMembers?.some(m=>emailOf(m.email)===email)||db.prepare('SELECT email FROM accounts WHERE email=?').get(email)||db.prepare('SELECT email FROM beta_access WHERE email=?').get(email)||db.prepare('SELECT id FROM profiles WHERE email=? OR ((id=? OR (legacy=? AND studio=?)) AND id<>?)').get(email,id,name.toLowerCase(),studio,linkExisting?id:'')||(!linkExisting&&existingProfile))throw Error('Ya existe una cuenta, membresía o ficha para esta alta');
   const date=new Date().toISOString();
   db.prepare('INSERT INTO accounts VALUES (?,?,?,NULL,NULL,?,?)').run(email,randomUUID(),name,hash,now()+7*day);
   db.prepare("INSERT INTO beta_access(email,name,status,created_at,updated_at,category,studio_id,admin_level) VALUES (?,?,'approved',?,?,'AL13N5',?,'admin')").run(email,name,date,date,String(studio));
-  db.prepare("INSERT INTO profiles(id,email,name,legacy,studio,relation,published,edited) VALUES (?,?,?,?,?,'Integrante',1,1)").run(id,email,name,name.toLowerCase(),studio);
+  if(linkExisting)db.prepare('UPDATE profiles SET email=?,edited=1 WHERE id=? AND email IS NULL').run(email,id);
+  else db.prepare("INSERT INTO profiles(id,email,name,legacy,studio,relation,published,edited) VALUES (?,?,?,?,?,'Integrante',1,1)").run(id,email,name,name.toLowerCase(),studio);
   db.prepare('INSERT INTO applied_member_invites VALUES (?)').run(revision);
  }
 });
