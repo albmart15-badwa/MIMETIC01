@@ -53,13 +53,13 @@ db.exec('CREATE TABLE IF NOT EXISTS applied_role_updates (revision TEXT PRIMARY 
 if(process.env.MIMETIC_ROLE_UPDATES)transaction(()=>{
  for(const change of JSON.parse(process.env.MIMETIC_ROLE_UPDATES)){
   const revision=String(change.revision||''),email=emailOf(change.email);
-  if(!/^[a-zA-Z0-9_-]{8,100}$/.test(revision)||!validEmail(email)||change.role!=='superadmin')throw Error('Actualización de rol inválida');
+  if(!/^[a-zA-Z0-9_-]{8,100}$/.test(revision)||!validEmail(email)||!['superadmin','lab_admin'].includes(change.role))throw Error('Actualización de rol inválida');
   if(db.prepare('SELECT revision FROM applied_role_updates WHERE revision=?').get(revision))continue;
   const row=db.prepare("SELECT payload FROM mimetic_records WHERE id='config'").get();
   const config=JSON.parse(row.payload);
-  const target=config.users?.filter(u=>emailOf(u.email)===email&&u.enabled!==false&&['admin','superadmin'].includes(u.role))||[];
+  const target=config.users?.filter(u=>emailOf(u.email)===email&&u.enabled!==false&&['admin','superadmin','lab_admin'].includes(u.role))||[];
   if(target.length!==1||!db.prepare('SELECT email FROM accounts WHERE email=?').get(email))throw Error('No existe una cuenta administrativa activa inequívoca para actualizar');
-  target[0].role='superadmin';
+  target[0].role=change.role;
   db.prepare("UPDATE mimetic_records SET payload=?,updated_at=? WHERE id='config'").run(JSON.stringify(config),new Date().toISOString());
   db.prepare('INSERT INTO applied_role_updates VALUES(?)').run(revision);
  }
@@ -113,7 +113,7 @@ async function auth(req,path,account,sess,ip){
   const existingAccount=db.prepare('SELECT * FROM accounts WHERE email=?').get(email);
   const cfg=JSON.parse(db.prepare("SELECT payload FROM mimetic_records WHERE id='config'").get().payload);
   const grant=db.prepare('SELECT * FROM beta_access WHERE email=?').get(email);
-  if(!access.superadmin&&(email===emailOf(env.MIMETIC_OWNER_EMAIL)||cfg.users?.some(u=>emailOf(u.email)===email&&['admin','superadmin'].includes(u.role))||grant?.category==='AL13NAD0R35'))return json({error:'Solo superadministración puede invitar a administradores.'},403);
+  if(!access.superadmin&&(email===emailOf(env.MIMETIC_OWNER_EMAIL)||cfg.users?.some(u=>emailOf(u.email)===email&&['admin','superadmin','lab_admin'].includes(u.role))||grant?.category==='AL13NAD0R35'))return json({error:'Solo superadministración puede invitar a administradores.'},403);
   const t=token();
   if(existingAccount){if(existingAccount.password_hash||!existingAccount.invite_hash)return json({error:'Esta cuenta ya está activada; no se puede sustituir su acceso.'},409);db.prepare('UPDATE accounts SET invite_hash=?,invite_expires=? WHERE email=? AND password_hash IS NULL AND invite_hash IS NOT NULL').run(sha(t),now()+7*day,email)}
   else db.prepare('INSERT INTO accounts VALUES (?,?,?,NULL,NULL,?,?)').run(email,randomUUID(),String(b.name||email.split('@')[0]).slice(0,100),sha(t),now()+7*day);

@@ -8,19 +8,20 @@ function roleOf(req,env,config){
  if(!uid||!email)return null;
  if(env.MIMETIC_OWNER_EMAIL&&email===cleanEmail(env.MIMETIC_OWNER_EMAIL))return 'owner';
  const role=config?.users?.find(x=>cleanEmail(x.email)===email&&x.enabled!==false)?.role;
- return ['admin','superadmin'].includes(role)?role:'visitor';
+ return ['admin','superadmin','lab_admin'].includes(role)?role:'visitor';
 }
 function canEdit(role){return ['owner','superadmin','admin'].includes(role)}
+function canManageLab(role){return canEdit(role)||role==='lab_admin'}
 function manageRoles(role){return role==='owner'||role==='superadmin'}
 async function accessFor(req,env,config,preview=false){
- if(preview)return {role:'visitor',admin:false,superadmin:false,vip:false,labMemberships:[],category:'NO SOCIO',alienAccess:false,email:null};
+ if(preview)return {role:'visitor',admin:false,superadmin:false,labAdmin:false,vip:false,labMemberships:[],category:'NO SOCIO',alienAccess:false,email:null};
  let role=roleOf(req,env,config);const members=membership(req,config),email=cleanEmail(req.headers.get('oai-authenticated-user-email'));
  const grant=role?await env.DB.prepare('SELECT * FROM beta_access WHERE email=?').bind(email).first():null;
- if(grant?.status==='approved'){if(grant.category==='AL13NAD0R35'&&!canEdit(role))role=grant.admin_level==='superadmin'?'superadmin':'admin';if(grant.category==='AL13N5'){const studio=studiosOf(config).find(s=>String(s.id)===grant.studio_id&&s.enabled!==false);if(studio&&!members.some(m=>m.id===String(studio.id)))members.push({id:String(studio.id),name:studio.name,relation:'Colaborador'});}}
+ if(grant?.status==='approved'){if(grant.category==='AL13NAD0R35'&&!canManageLab(role))role=grant.admin_level==='superadmin'?'superadmin':'admin';if(grant.category==='AL13N5'){const studio=studiosOf(config).find(s=>String(s.id)===grant.studio_id&&s.enabled!==false);if(studio&&!members.some(m=>m.id===String(studio.id)))members.push({id:String(studio.id),name:studio.name,relation:'Colaborador'});}}
  if(grant?.status==='revoked'&&!canEdit(role))members.splice(0);
  const vip=!!(grant?.status!=='revoked'&&role&&email&&(grant?.status==='approved'&&grant.category==='INEFABLECARD'||config?.vipMembers?.some(m=>cleanEmail(m.email)===email&&m.status==='Activa'&&(!m.expires||m.expires>=new Date().toISOString().slice(0,10)))));
- const admin=canEdit(role),alienAccess=admin||members.length>0;
- return {role,admin,superadmin:manageRoles(role),vip,labMemberships:members,category:admin?'AL13NAD0R35':members.length?'AL13N5':vip?'INEFABLECARD':'NO SOCIO',alienAccess,email:email||null};
+ const admin=canEdit(role),labAdmin=role==='lab_admin',alienAccess=admin||labAdmin||members.length>0;
+ return {role,admin,superadmin:manageRoles(role),labAdmin,vip,labMemberships:members,category:admin||labAdmin?'AL13NAD0R35':members.length?'AL13N5':vip?'INEFABLECARD':'NO SOCIO',alienAccess,email:email||null};
 }
 function eventVisible(event,access){return access.alienAccess||(access.vip&&event.audience==='INEFABLECARD')}
 function publicConfig(c,access){
@@ -32,7 +33,7 @@ function publicConfig(c,access){
 const studioDefaults=Array.from({length:20},(_,i)=>({id:i+1,num:String(i+1).padStart(2,'0'),name:'Estudio '+String(i+1).padStart(2,'0'),owner:'Por definir',activity:'Por definir',enabled:true}));
 const studiosOf=c=>c?.studios||studioDefaults;
 function membership(req,c){const uid=req.headers.get('oai-authenticated-user-id'),email=cleanEmail(req.headers.get('oai-authenticated-user-email'));if(!uid||!email)return [];const st=studiosOf(c).filter(x=>x.enabled!==false);return st.flatMap(x=>{const direct=cleanEmail(x.email)===email&&!!x.email;const linked=c?.labMembers?.find(m=>m.enabled!==false&&cleanEmail(m.email)===email&&String(m.studioId)===String(x.id));return direct||linked?[{id:String(x.id),name:x.name,relation:direct?'Responsable':linked.relation||'Colaborador'}]:[]})}
-function membersCanManage(role,members,id){return canEdit(role)||members.some(x=>x.id===String(id))}
+function membersCanManage(role,members,id){return canManageLab(role)||members.some(x=>x.id===String(id))}
 function validMedia(v){return typeof v==='string'&&(v===''||/^https?:\/\//i.test(v)||/^\/media\/[a-f0-9-]{36}$/.test(v))}
 function normalizeItem(raw,id,studioId,type){const item={id,studioId,type,title:String(raw.title||'').trim().slice(0,160),description:String(raw.description||'').slice(0,4000),image:validMedia(raw.image)?raw.image:'',media:validMedia(raw.media)?raw.media:'',url:validMedia(raw.url)?raw.url:'',price:String(raw.price||'').slice(0,100),kind:String(raw.kind||'').slice(0,70),destination:['gallery','music','both'].includes(raw.destination)?raw.destination:'gallery',published:raw.published===true,updatedAt:new Date().toISOString()};return item}
 async function items(env,studioId=null){const q=studioId===null?env.DB.prepare('SELECT payload FROM lab_items ORDER BY updated_at DESC LIMIT 500'):env.DB.prepare('SELECT payload FROM lab_items WHERE studio_id=? ORDER BY updated_at DESC LIMIT 250').bind(studioId);const r=await q.all();return r.results.map(row=>JSON.parse(row.payload))}
@@ -103,7 +104,7 @@ export default {async fetch(req,env){
    if(method==='POST'||method==='PUT'){
     const raw=await req.json(),email=cleanEmail(raw.email),name=String(raw.name||'').trim().slice(0,100),status=String(raw.status||'');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||!['approved','rejected','revoked'].includes(status))return json({error:'Correo o estado no válido'},400);
-    if(email===cleanEmail(env.MIMETIC_OWNER_EMAIL)||config?.users?.some(u=>cleanEmail(u.email)===email&&u.enabled!==false&&['admin','superadmin'].includes(u.role)))return json({error:'Gestiona los administradores desde Roles.'},400);
+    if(email===cleanEmail(env.MIMETIC_OWNER_EMAIL)||config?.users?.some(u=>cleanEmail(u.email)===email&&u.enabled!==false&&['admin','superadmin','lab_admin'].includes(u.role)))return json({error:'Gestiona los administradores desde Roles.'},400);
     const old=await env.DB.prepare('SELECT * FROM beta_access WHERE email=?').bind(email).first();
     const category=String(raw.category||old?.category||'NO SOCIO'),studioId=category==='AL13N5'?String(raw.studioId??old?.studio_id??''):'',adminLevel=raw.adminLevel==='superadmin'||(!raw.adminLevel&&old?.admin_level==='superadmin')?'superadmin':'admin';
     if(!['NO SOCIO','INEFABLECARD','AL13N5','AL13NAD0R35'].includes(category))return json({error:'Categoría no válida'},400);
@@ -140,20 +141,20 @@ export default {async fetch(req,env){
    if(method==='DELETE'){const id=u.searchParams.get('id');await env.DB.prepare('DELETE FROM lab_items WHERE id=? AND studio_id=?').bind(id,studioId).run();return json({ok:true})}
   }
   if(p==='/api/agenda'){
-   const uid=req.headers.get('oai-authenticated-user-id'),isManager=access.admin||members.length>0;
+   const uid=req.headers.get('oai-authenticated-user-id'),isManager=canManageLab(role)||members.length>0;
    if(method==='GET'){
     if(!access.alienAccess&&!access.vip)return json({error:'Agenda reservada a socios'},403);
     const mine=u.searchParams.get('mine')==='1';if(mine&&!isManager)return json({error:'No autorizado'},403);
     const rows=await env.DB.prepare('SELECT owner_id,studio_id,payload FROM lab_agenda ORDER BY updated_at DESC LIMIT 1000').all();
-    return json(rows.results.flatMap(r=>{const e=JSON.parse(r.payload),editable=access.admin||(r.owner_id===uid&&members.some(m=>m.id===r.studio_id));return (mine?editable:e.published&&eventVisible(e,access))?[{...e,editable}]:[]}));
+    return json(rows.results.flatMap(r=>{const e=JSON.parse(r.payload),editable=canManageLab(role)||(r.owner_id===uid&&members.some(m=>m.id===r.studio_id));return (mine?editable:e.published&&eventVisible(e,access))?[{...e,editable}]:[]}));
    }
    if(!isManager||!uid)return json({error:'Solo miembros de estudios o administradores'},403);
    if(method==='POST'||method==='PUT'){
     const raw=await req.json(),meeting=raw.meeting===true;
-    if(meeting&&!members.length&&!(method==='PUT'&&access.admin))return json({error:'Solo los aliens pueden convocar al Lab'},403);
+    if(meeting&&!members.length&&!(method==='PUT'&&canManageLab(role)))return json({error:'Solo los aliens pueden convocar al Lab'},403);
     const id=method==='POST'?crypto.randomUUID():String(raw.id||'');
     let oldRow=null,old=null;
-    if(method==='PUT'){oldRow=await env.DB.prepare('SELECT owner_id,studio_id,payload FROM lab_agenda WHERE id=?').bind(id).first();if(!oldRow||(!access.admin&&!(oldRow.owner_id===uid&&members.some(m=>m.id===oldRow.studio_id))))return json({error:'No tienes permiso para editar este evento'},403);old=JSON.parse(oldRow.payload)}
+    if(method==='PUT'){oldRow=await env.DB.prepare('SELECT owner_id,studio_id,payload FROM lab_agenda WHERE id=?').bind(id).first();if(!oldRow||(!canManageLab(role)&&!(oldRow.owner_id===uid&&members.some(m=>m.id===oldRow.studio_id))))return json({error:'No tienes permiso para editar este evento'},403);old=JSON.parse(oldRow.payload)}
     const studioId=String(oldRow?.studio_id||raw.studioId||members[0]?.id||'');
     const studio=studiosOf(config).find(s=>String(s.id)===studioId&&s.enabled!==false);
     if(!studio||!membersCanManage(role,members,studioId))return json({error:'Selecciona un estudio autorizado'},403);
@@ -169,7 +170,7 @@ export default {async fetch(req,env){
    }
    if(method==='DELETE'){
     const id=String(u.searchParams.get('id')||''),old=await env.DB.prepare('SELECT owner_id,studio_id,payload FROM lab_agenda WHERE id=?').bind(id).first();
-    if(!old||(!access.admin&&!(old.owner_id===uid&&members.some(m=>m.id===old.studio_id))))return json({error:'Sin permiso para eliminar'},403);
+    if(!old||(!canManageLab(role)&&!(old.owner_id===uid&&members.some(m=>m.id===old.studio_id))))return json({error:'Sin permiso para eliminar'},403);
     await env.DB.prepare('DELETE FROM lab_agenda WHERE id=?').bind(id).run();return json({ok:true});
    }
   }
@@ -193,7 +194,7 @@ export default {async fetch(req,env){
   if(!canEdit(role))return json({error:'Acceso administrativo requerido'},403);
   if(p==='/api/admin/config'){
    if(method==='GET')return json(config);
-   if(method==='PUT'){const next=await req.json();if(!next||typeof next!=='object'||Array.isArray(next))return json({error:'Contenido no válido'},400);if(JSON.stringify(next).length>850000)return json({error:'Contenido demasiado grande. Usa archivos adjuntos.'},413);if(!manageRoles(role))next.users=config?.users||[];else next.users=(Array.isArray(next.users)?next.users:[]).map(x=>({...x,role:['admin','superadmin','visitor'].includes(x.role)?x.role:'visitor'}));await write(env,'config',next);return json({ok:true})}
+   if(method==='PUT'){const next=await req.json();if(!next||typeof next!=='object'||Array.isArray(next))return json({error:'Contenido no válido'},400);if(JSON.stringify(next).length>850000)return json({error:'Contenido demasiado grande. Usa archivos adjuntos.'},413);if(!manageRoles(role))next.users=config?.users||[];else next.users=(Array.isArray(next.users)?next.users:[]).map(x=>({...x,role:['admin','superadmin','lab_admin','visitor'].includes(x.role)?x.role:'visitor'}));await write(env,'config',next);return json({ok:true})}
   }
   if(p==='/api/admin/store'){
    if(method==='GET')return json(await read(env,'store'));
@@ -213,7 +214,7 @@ export default {async fetch(req,env){
    const refs=x=>[x.image,x.audio,x.media,...(x.galleryImages||[])].some(v=>typeof v==='string'&&(v===p||v.endsWith(p)));
    const restrictedEvent=(config?.events||[]).some(e=>refs(e)&&(!eventVisible(e,access)||(e.published===false&&!access.admin)));
    const posterRows=await env.DB.prepare('SELECT owner_id,studio_id,payload FROM lab_agenda WHERE poster=?').bind(p).all();
-   const restrictedAgenda=posterRows.results.some(r=>{const e=JSON.parse(r.payload);return !eventVisible(e,access)||(!e.published&&!access.admin&&!(r.owner_id===req.headers.get('oai-authenticated-user-id')&&access.labMemberships.some(m=>m.id===r.studio_id)))});
+   const restrictedAgenda=posterRows.results.some(r=>{const e=JSON.parse(r.payload);return !eventVisible(e,access)||(!e.published&&!canManageLab(access.role)&&!(r.owner_id===req.headers.get('oai-authenticated-user-id')&&access.labMemberships.some(m=>m.id===r.studio_id)))});
    const restrictedAlien=[...(config?.food||[]),...(config?.products||[]).filter(x=>x.exclusive)].some(x=>refs(x)&&!access.alienAccess);
    if(restrictedEvent||restrictedAgenda||restrictedAlien)return new Response(null,{status:403,headers:{'Cache-Control':'no-store'}});
    const item=await env.BUCKET.get(key);if(!item)return new Response(null,{status:404});

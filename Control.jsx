@@ -27,7 +27,7 @@ const schemas={
  food:[['name','Producto'],['description','Descripción','textarea'],['price','Precio (€)','number'],['quantity','Stock','number'],['image','Fotografía','image'],['published','Publicado','check']],
  events:[['title','Nombre'],['audience','Acceso al evento','select',['AL13N5','INEFABLECARD']],['date','Fecha','date'],['location','Lugar'],['description','Descripción','textarea'],['image','Cartel','image'],['url','Enlace de entradas','url'],['published','Publicado','check']],
  vipMembers:[['name','Nombre'],['email','Correo','email'],['status','Estado','select',['Activa','Pendiente','Cancelada']],['expires','Vencimiento','date']],
- users:[['name','Nombre'],['email','Correo electrónico','email'],['role','Rol','select',['admin','superadmin','visitor']],['enabled','Acceso al rol habilitado','check']]
+ users:[['name','Nombre'],['email','Correo electrónico','email'],['role','Rol','select',['admin','superadmin','lab_admin','visitor']],['enabled','Acceso al rol habilitado','check']]
 };
 const starter={
  music:{title:'',artist:'',kind:'Lanzamiento',published:false},
