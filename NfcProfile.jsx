@@ -11,23 +11,23 @@ const aliases={
 };
 const normalize=s=>String(s??'').trim().toLowerCase();
 export function nfcProfileId(name){return Object.keys(aliases).find(id=>aliases[id].names.includes(normalize(name)))||null}
-export function nfcProfileUrl(name){const id=nfcProfileId(name);return id?import.meta.env.BASE_URL+'?perfil='+id:null}
+export function nfcProfileUrl(name,idOverride){const id=idOverride||nfcProfileId(name);return id?'https://mimetic-production.up.railway.app/?perfil='+encodeURIComponent(id):null}
 const publicContact=url=>typeof url==='string'&&/^https:\/\//i.test(url)&&!url.includes('@');
 export default function NfcProfile({id}){
  const {crew,loaded}=useCrew();
  const config=Object.hasOwn(aliases,id)?aliases[id]:null;
- const member=config?crew.find(m=>nfcProfileId(m.name)===id):null;
- useEffect(()=>{document.title=member?member.name+' — AL13N5 | MIMETIC':'MIMETIC — Tripulación'},[member?.name]);
+ const member=crew.find(m=>m.id===id||nfcProfileId(m.name)===id);
+ useEffect(()=>{document.title=member?member.name+' — '+(member.category||'AL13N5')+' | MIMETIC':'MIMETIC — Tripulación'},[member?.name]);
  const home=import.meta.env.BASE_URL;
  return <main className="nfc-screen" style={{'--nfc-accent':config?.accent||'#a6f8ce'}}>
   <style>{styles}</style>
   <div className="nfc-frame">
-   <header className="nfc-header"><a href={home} aria-label="MIMETIC inicio"><b>◈ MIMETIC_</b></a><span><Radio size={13}/> NFC / AL13N5</span></header>
-   {!loaded&&config?<p role="status" className="nfc-unavailable">Cargando ficha de tripulación…</p>:!member?<section className="nfc-unavailable"><h1>Perfil no disponible</h1><p>La ficha no está publicada o ha dejado de estar disponible.</p><a className="nfc-link" href={home}>Volver a MIMETIC <ArrowUpRight size={17}/></a></section>:<>
-    <div className="nfc-portrait"><div className="nfc-orbit" aria-hidden="true"><div className="nfc-orbit-inner"><UserRound size={62} strokeWidth={1}/></div></div><div className="nfc-studio"><span>ESTUDIO</span><strong>{String(member.studio).padStart(2,'0')}</strong></div><span className="nfc-portrait-caption">MIMETIC LAB</span></div>
-    <div className="nfc-main"><span className="nfc-category"><i/> AL13N5</span><h1>{member.name}</h1><p className="nfc-role">{member.leader?'Líder de la nave nodriza':member.relation||'Tripulación de Mimetic Lab'}</p><p className="nfc-location">{member.studio===0?'Puente de mando · Estudio 00':'Estudio '+String(member.studio).padStart(2,'0')+' · Cubierta '+(member.studio<10?'A':'B')}</p>
+   <header className="nfc-header"><a href={home} aria-label="MIMETIC inicio"><b>◈ MIMETIC_</b></a><span><Radio size={13}/> NFC / {member?.category||'AL13N5'}</span></header>
+   {!loaded?<p role="status" className="nfc-unavailable">Cargando ficha de tripulación…</p>:!member?<section className="nfc-unavailable"><h1>Perfil no disponible</h1><p>La ficha no está publicada o ha dejado de estar disponible.</p><a className="nfc-link" href={home}>Volver a MIMETIC <ArrowUpRight size={17}/></a></section>:<>
+    <div className="nfc-portrait"><div className="nfc-orbit" aria-hidden="true"><div className="nfc-orbit-inner">{publicContact(member.avatar)?<img src={member.avatar} alt={member.name} style={{width:'100%',height:'100%',objectFit:'cover'}}/>:<UserRound size={62} strokeWidth={1}/>}</div></div><div className="nfc-studio"><span>ESTUDIO</span><strong>{String(member.studio).padStart(2,'0')}</strong></div><span className="nfc-portrait-caption">MIMETIC LAB</span></div>
+    <div className="nfc-main"><span className="nfc-category"><i/> {member.category||'AL13N5'}</span><h1>{member.name}</h1><p className="nfc-role">{member.leader?'Líder de la nave nodriza':member.relation||'Tripulación de Mimetic Lab'}</p><p className="nfc-location">{member.studio===0?'Puente de mando · Estudio 00':'Estudio '+String(member.studio).padStart(2,'0')+' · Cubierta '+(member.studio<10?'A':'B')}</p>
     {member.activity&&<section className="nfc-activity"><h2>Actividad</h2><p>{member.activity}</p></section>}
-    <div className="nfc-actions">{publicContact(member.contact)&&<a className="nfc-link nfc-link-primary" href={member.contact} target="_blank" rel="noopener noreferrer">Contacto / redes <ArrowUpRight size={19}/></a>}<a className="nfc-link" href={home}>Explorar MIMETIC <ArrowUpRight size={19}/></a></div>
+    <div className="nfc-actions">{publicContact(member.contact)&&<a className="nfc-link nfc-link-primary" href={member.contact} target="_blank" rel="noopener noreferrer">Contacto / redes <ArrowUpRight size={19}/></a>}<a className="nfc-link" href={home}>Explorar MIMETIC <ArrowUpRight size={19}/></a><a className="nfc-link" href={home+'?seccion=acceso'}>Mi perfil / Acceso <ArrowUpRight size={19}/></a></div>
     </div>
    </>}
    <footer className="nfc-footer"><span>MÚSICA INHUMANA</span><a href={home}><ArrowLeft size={13}/> Volver a la nave</a></footer>

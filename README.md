@@ -64,3 +64,8 @@ Alternativa a Resend para la beta: una cuenta de Gmail dedicada y un proyecto pr
 5. La opción de enlace por correo aparece cuando el servidor recibe la primera consulta autenticada. Comprobar con una cuenta de prueba. Si no llega el correo, revisar spam y solicitar otro enlace pasado un minuto; el servidor no registra el contenido de los mensajes ni el secreto.
 
 El remitente es la cuenta Gmail que instala el disparador. No hay envío hasta que el propietario lo autorice. Si se desconecta o agota su cuota, el acceso con contraseña y las invitaciones manuales siguen funcionando.
+
+## Perfiles editables y NFC
+Cada cuenta del servidor tiene su propia ficha, editable desde Mi acceso. Los AL13NAD0R35 pueden editar todas las fichas desde Control → Perfiles de usuarios. El ID NFC no cambia al modificar alias, biografía, foto o contacto. La publicación del directorio requiere un estudio vinculado; Fer conserva su ficha inicial sin correo. El servidor calcula los permisos con el Worker y no acepta cambios de categoría ni de estudio desde el editor de perfil. El correo vinculado es privado. Las ediciones web de la ficha tienen prioridad sobre la importación pública de Sheets; no se escriben de vuelta en la hoja. Los enlaces NFC de GitHub Pages redirigen a la ficha viva de Railway.
+
+La administración puede renovar una invitación pendiente sin cambiar la contraseña de una cuenta ya activada. Los códigos de invitación son de un solo uso, caducan en siete días y nunca se guardan en claro en la base de datos.

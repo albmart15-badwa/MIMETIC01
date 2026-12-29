@@ -1,3 +1,4 @@
+import Profiles from './Profiles.jsx';
 import {loginUrl} from './Auth.jsx';
 import React, { useState, useEffect, useMemo } from "react";
 import Radar from "./cockpit";
@@ -1114,7 +1115,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
         </>
       )}
 
-      {view==="access"&&<main className="bridge"><div className="bridge-top"><button className="text-back" onClick={()=>goTo("inicio")}>‹ Puente de mando</button><span>MI ACCESO</span></div><MembershipPanel identity={identity} onChanged={refreshContent} simulation={simulation}/></main>}
+      {view==="access"&&<main className="bridge"><div className="bridge-top"><button className="text-back" onClick={()=>goTo("inicio")}>‹ Puente de mando</button><span>MI ACCESO</span></div><MembershipPanel identity={identity} onChanged={refreshContent} simulation={simulation}/>{identity?.email&&<Profiles identity={identity} simulation={simulation}/>}</main>}
       {view === "vip" && (
         <div className="container" style={{ paddingTop: 50 }}>
           <div className="eyebrow" style={{ marginBottom: 10 }}>INEFABLECARD</div>
@@ -1160,7 +1161,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
       )}
 
       {view === "admin" && identity?.admin && (
-        identity?.admin?<Control defaults={DEFAULT_CONTENT} store={store} role={identity.role} onAgenda={()=>goTo("events")} onLab={()=>{setSelectedLab(null);goTo("labWorkspace")}} onSave={refreshContent} onStore={async next=>{if(adminPreview){await saveStore(next);setStore(next);return}const r=await fetch('/api/admin/store',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});if(!r.ok)throw Error("No se pudo guardar");setStore(next)}} stats={<AdminPanel store={store} onReset={resetDemo}/>}/>:<div className="container" style={{paddingTop:40}}><h2>Acceso restringido</h2><p>Inicia sesión con una cuenta autorizada.</p><a className="btn btn-outline" href={loginUrl()} target="_top">Iniciar sesión</a></div>
+        identity?.admin?<Control defaults={DEFAULT_CONTENT} store={store} role={identity.role} identity={identity} onAgenda={()=>goTo("events")} onLab={()=>{setSelectedLab(null);goTo("labWorkspace")}} onSave={refreshContent} onStore={async next=>{if(adminPreview){await saveStore(next);setStore(next);return}const r=await fetch('/api/admin/store',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});if(!r.ok)throw Error("No se pudo guardar");setStore(next)}} stats={<AdminPanel store={store} onReset={resetDemo}/>}/>:<div className="container" style={{paddingTop:40}}><h2>Acceso restringido</h2><p>Inicia sesión con una cuenta autorizada.</p><a className="btn btn-outline" href={loginUrl()} target="_top">Iniciar sesión</a></div>
       )}
 
       {view !== "admin" && (

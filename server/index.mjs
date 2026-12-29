@@ -8,6 +8,7 @@ import {Readable} from 'node:stream';
 import {DEFAULT_CONTENT} from './defaults.mjs';
 import {createCrewSync} from './crew-sync.mjs';
 import {makeMailBridge} from './mail-bridge.mjs';
+import {createProfiles} from './profiles.mjs';
 const scrypt=promisify(scryptCallback), port=Number(process.env.PORT||3000);
 const origin=new URL(process.env.PUBLIC_URL|| (process.env.RAILWAY_PUBLIC_DOMAIN?'https://'+process.env.RAILWAY_PUBLIC_DOMAIN:'http://127.0.0.1:'+port)).origin;
 const dir=resolve(process.env.DATA_DIR||'data'),dist=resolve('dist');
@@ -35,6 +36,17 @@ if(!db.prepare('SELECT id FROM bootstrap WHERE id=1').get())transaction(()=>{
  }
  if(!db.prepare("SELECT id FROM mimetic_records WHERE id='config'").get())db.prepare('INSERT INTO mimetic_records(id,payload,updated_at) VALUES (?,?,?)').run('config',JSON.stringify(config),new Date().toISOString());
  db.prepare('INSERT INTO bootstrap VALUES (1)').run();
+});
+// One-time authorized invitation renewal, only for pending identities. No role changes.
+db.exec('CREATE TABLE IF NOT EXISTS applied_invite_refreshes (hash TEXT PRIMARY KEY)');
+if(process.env.MIMETIC_INVITE_REFRESH)transaction(()=>{
+ for(const invite of JSON.parse(process.env.MIMETIC_INVITE_REFRESH)){
+  const email=emailOf(invite.email),hash=String(invite.tokenHash||'');
+  if(!validEmail(email)||! /^[a-f0-9]{64}$/.test(hash))throw Error('Renovación de invitación inválida');
+  if(db.prepare('SELECT hash FROM applied_invite_refreshes WHERE hash=?').get(hash))continue;
+  db.prepare('UPDATE accounts SET invite_hash=?,invite_expires=? WHERE email=? AND password_hash IS NULL AND invite_hash IS NOT NULL').run(hash,now()+7*day,email);
+  db.prepare('INSERT INTO applied_invite_refreshes VALUES(?)').run(hash);
+ }
 });
 const source=readFileSync('worker/index.mjs','utf8').replace("import {assets} from './assets.mjs';","const assets={};");
 const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
@@ -82,11 +94,13 @@ async function auth(req,path,account,sess,ip){
   const access=await (await worker.fetch(new Request(origin+'/api/me',{headers:req.headers}),env)).json();
   if(!access.admin)return json({error:'Acceso restringido'},403);
   if(!validEmail(email))return json({error:'Correo inválido'},400);
-  if(db.prepare('SELECT email FROM accounts WHERE email=?').get(email))return json({error:'Ya existe una cuenta o una invitación para este correo.'},409);
+  const existingAccount=db.prepare('SELECT * FROM accounts WHERE email=?').get(email);
   const cfg=JSON.parse(db.prepare("SELECT payload FROM mimetic_records WHERE id='config'").get().payload);
   const grant=db.prepare('SELECT * FROM beta_access WHERE email=?').get(email);
   if(!access.superadmin&&(email===emailOf(env.MIMETIC_OWNER_EMAIL)||cfg.users?.some(u=>emailOf(u.email)===email&&['admin','superadmin'].includes(u.role))||grant?.category==='AL13NAD0R35'))return json({error:'Solo superadministración puede invitar a administradores.'},403);
-  const t=token();db.prepare('INSERT INTO accounts VALUES (?,?,?,NULL,NULL,?,?)').run(email,randomUUID(),String(b.name||email.split('@')[0]).slice(0,100),sha(t),now()+7*day);
+  const t=token();
+  if(existingAccount){if(existingAccount.password_hash||!existingAccount.invite_hash)return json({error:'Esta cuenta ya está activada; no se puede sustituir su acceso.'},409);db.prepare('UPDATE accounts SET invite_hash=?,invite_expires=? WHERE email=? AND password_hash IS NULL AND invite_hash IS NOT NULL').run(sha(t),now()+7*day,email)}
+  else db.prepare('INSERT INTO accounts VALUES (?,?,?,NULL,NULL,?,?)').run(email,randomUUID(),String(b.name||email.split('@')[0]).slice(0,100),sha(t),now()+7*day);
   return json({link:origin+'/?seccion=login#activar='+t});
  }
  if(path==='/api/auth/request'){
@@ -108,13 +122,20 @@ async function auth(req,path,account,sess,ip){
 }
 const crewSync=createCrewSync({dataDir:dir,initialPath:dist+'/crew.json',sheetId:process.env.MIMETIC_SHEET_ID,credentials:process.env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON});
 if(crewSync.status().configured){void crewSync.sync();setInterval(()=>void crewSync.sync(),15*60*1000).unref()}
+const getAccess=async email=>{
+ const a=db.prepare('SELECT id,email FROM accounts WHERE email=?').get(email);
+ // A private binding is not itself an authorization; derive roles from the original Worker.
+ const headers=a?{'oai-authenticated-user-id':a.id,'oai-authenticated-user-email':a.email}:{};
+ return (await worker.fetch(new Request(origin+'/api/me',{headers}),env)).json();
+};
+const profiles=createProfiles({db,getRoster:()=>crewSync.publicRoster,getAccess,initialInvites:JSON.parse(process.env.MIMETIC_BOOTSTRAP_INVITES||'[]')});
 const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.json':'application/json','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
 const server=http.createServer(async (incoming,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Robots-Tag','noindex, nofollow');
  try{
   const url=new URL(incoming.url,origin),path=decodeURIComponent(url.pathname),method=incoming.method;
   if(path==='/api/health'){res.setHeader('Content-Type','application/json');return res.end('{"ok":true}')}
-  if(path==='/crew.json'&&['GET','HEAD'].includes(method)){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(method==='HEAD'?'':JSON.stringify(crewSync.publicRoster))}
+  if(path==='/crew.json'&&['GET','HEAD'].includes(method)){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(method==='HEAD'?'':JSON.stringify(await profiles.publicRoster()))}
   if(path.startsWith('/api/')||path.startsWith('/media/')){
    const h=new Headers();for(const [k,v] of Object.entries(incoming.headers))if(!k.startsWith('oai-authenticated-')&&v!==undefined)h.set(k,Array.isArray(v)?v.join(', '):v);
    const sess=readSession(h),a=sess.account;
@@ -122,7 +143,17 @@ const server=http.createServer(async (incoming,res)=>{
    let body; if(!['GET','HEAD'].includes(method)){const chunks=[];let len=0;for await(const c of incoming){len+=c.length;if(len>28*1024*1024){res.writeHead(413);res.end();return}chunks.push(c)}body=Buffer.concat(chunks)}
    const req=new Request(origin+url.pathname+url.search,{method,headers:h,...(body?{body}:{})});
    let r;
-   if(path==='/api/mail/claim'){
+   if(path==='/api/profiles'){
+    if(!a)r=json({error:'Inicia sesión'},401);
+    else{
+     const access=await getAccess(a.email);
+     if(method==='GET')r=json({profiles:await profiles.list(a,url.searchParams.get('all')==='1'&&access.admin),admin:access.admin});
+     else if(method==='PUT'&&h.get('origin')===origin){
+      const b=await req.json(),result=await profiles.update(a,access,String(b.id||''),b);
+      r=json(result.status===200?result.profile:{error:result.error},result.status);
+     }else r=json({error:'Método u origen no autorizado'},403);
+    }
+   }else if(path==='/api/mail/claim'){
     if(method!=='POST'||!mailBridge.authorized(h.get('authorization')))r=json({error:'No autorizado'},403);
     else r=json({job:mailBridge.claim()});
    }else if(path==='/api/admin/mail'){

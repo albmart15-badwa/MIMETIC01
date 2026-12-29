@@ -20,4 +20,5 @@ window.storage={
  async delete(k){if(previewMode){previewStorage.delete(k);return}localStorage.removeItem('mimetic:'+k)}
 };
 const profileId=new URLSearchParams(location.search).get('perfil');
-createRoot(document.getElementById('root')).render(profileId!==null?<NfcProfile id={profileId}/>:new URLSearchParams(location.search).get("seccion")==="login"?<AuthPage/>:<App visitorPreview={viewMode==="visitante"} alienPreview={viewMode==="alien"} adminPreview={viewMode==="alienador"} initialSection={new URLSearchParams(location.search).get("seccion")}/>);
+if(profileId!==null&&import.meta.env.BASE_URL!=='/')location.replace('https://mimetic-production.up.railway.app/?perfil='+encodeURIComponent(profileId));
+else createRoot(document.getElementById('root')).render(profileId!==null?<NfcProfile id={profileId}/>:new URLSearchParams(location.search).get("seccion")==="login"?<AuthPage/>:<App visitorPreview={viewMode==="visitante"} alienPreview={viewMode==="alien"} adminPreview={viewMode==="alienador"} initialSection={new URLSearchParams(location.search).get("seccion")}/>);

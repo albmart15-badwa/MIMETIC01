@@ -3,10 +3,11 @@ import {spawn} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
+const gorka='gorka@example.test',gorkaToken='test-gorka-invite',renewedToken='test-renewed-invite';
 const bridgeSecret='test-secret-which-is-longer-than-thirty-two-characters';
 const data=mkdtempSync(tmpdir()+'/mimetic-'),origin='http://127.0.0.1:41047',token='test-activation-unique',owner='owner@example.test';
 let child;
-async function start(){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,GMAIL_BRIDGE_SECRET:bridgeSecret,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
+async function start(){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,GMAIL_BRIDGE_SECRET:bridgeSecret,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')},{email:gorka,name:'Gor.kx',studio:5,role:'admin',tokenHash:createHash('sha256').update(gorkaToken).digest('hex')}]),MIMETIC_INVITE_REFRESH:JSON.stringify([{email:gorka,tokenHash:createHash('sha256').update(renewedToken).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
 async function stop(){if(child&&!child.killed){child.kill();await new Promise(r=>child.once('exit',r))}}
 const req=(path,body,cookie='',headers={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
 try{
@@ -38,13 +39,35 @@ try{
  assert.equal((await req('/api/admin/sheets')).status,403);
  assert.equal((await req('/api/admin/sheets',{},cookie,{'Origin':'https://evil.test'})).status,403);
  assert.equal((await (await req('/api/admin/sheets',undefined,cookie)).json()).configured,false);
- assert.ok(Array.isArray((await (await req('/crew.json')).json()).crew));
+ const roster=await (await req('/crew.json')).json();
+ assert.ok(Array.isArray(roster.crew));const publicGorka=roster.crew.find(p=>p.id==='gorka');
+ assert.equal(publicGorka.category,'AL13NAD0R35');assert.equal(publicGorka.studio,5);assert.equal(publicGorka.email,undefined);
+ assert.equal((await req('/api/profiles')).status,401);
+ const adminProfiles=(await (await req('/api/profiles?all=1',undefined,cookie)).json()).profiles;
+ assert.equal(adminProfiles.find(p=>p.id==='gorka').email,gorka);
+ const viewerProfiles=(await (await req('/api/profiles?all=1',undefined,visitor)).json()).profiles;
+ assert.equal(viewerProfiles.length,1);assert.equal(viewerProfiles[0].email,'visitor@example.test');
+ const edit=(profile,session)=>fetch(origin+'/api/profiles',{method:'PUT',headers:{Origin:origin,Cookie:session,'Content-Type':'application/json'},body:JSON.stringify(profile)});
+ assert.equal((await edit({id:'gorka',name:'Intruso',published:true},visitor)).status,403);
+ assert.equal((await req('/api/auth/activate',{token:gorkaToken,password:'password-gorka-old'})).status,400);
+ const gorkaActivation=await req('/api/auth/activate',{token:renewedToken,password:'password-gorka-new'});assert.equal(gorkaActivation.status,200);
+ const gorkaCookie=gorkaActivation.headers.get('set-cookie').split(';')[0];
+ assert.equal((await (await req('/api/me',undefined,gorkaCookie)).json()).admin,true);
+ const own=(await (await req('/api/profiles',undefined,gorkaCookie)).json()).profiles[0];
+ assert.equal(own.id,'gorka');
+ assert.equal((await edit({...own,name:'Gor.kx editado',activity:'Producción musical',published:true,category:'NO SOCIO',studio:20,email:'fake@example.test'},gorkaCookie)).status,200);
+ const updated=(await (await req('/crew.json')).json()).crew.find(p=>p.id==='gorka');assert.equal(updated.name,'Gor.kx editado');assert.equal(updated.category,'AL13NAD0R35');assert.equal(updated.studio,5);assert.equal(updated.email,undefined);
+ const fer=adminProfiles.find(p=>p.id==='fer');assert.equal((await edit({...fer,name:'Fer editado',published:true},gorkaCookie)).status,200);
+ assert.equal((await edit({id:'gorka',name:'Gor.kx',contact:'javascript:alert(1)',published:true},cookie)).status,400);
+ 
  assert.equal((await req('/api/lab/manage?studio=0',{title:'Test',type:'publication',published:true},cookie)).status,200);
  assert.equal((await (await req('/api/lab/public')).json())[0].title,'Test');
  assert.equal((await req('/api/auth/invite',{email:'test@example.test'},'')).status,403);
  assert.equal((await req('/api/auth/invite',{email:'test@example.test'},cookie)).status,200);
  assert.equal((await req('/server/index.mjs')).status,404);
  await stop();await start();
+ assert.equal((await (await req('/crew.json')).json()).crew.find(p=>p.id==='gorka').name,'Gor.kx editado');
+ assert.equal((await req('/api/auth/activate',{token:renewedToken,password:'password-gorka-again'})).status,400);
  assert.equal((await (await req('/api/me',undefined,cookie)).json()).admin,true);
  const login=await req('/api/auth/login',{email:owner,password:'password-test-123456'});assert.equal(login.status,200);
  assert.equal((await req('/api/auth/logout',{},cookie)).status,200);
