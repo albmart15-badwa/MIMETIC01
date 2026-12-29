@@ -16,6 +16,14 @@ async function stop(){if(child&&!child.killed){child.kill();await new Promise(r=
 const req=(path,body,cookie='',headers={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
 try{
  await start();
+ const manifestResponse=await req('/manifest.webmanifest');
+ assert.equal(manifestResponse.status,200);assert.match(manifestResponse.headers.get('content-type'),/^application\/manifest\+json/);
+ const manifest=await manifestResponse.json();assert.equal(manifest.start_url,'/');assert.equal(manifest.scope,'/');assert.equal(manifest.display,'standalone');assert.equal(manifest.name,'MIMETIC — Música Inhumana');
+ const index=await (await req('/')).text();assert.match(index,/rel="manifest" href="\/manifest.webmanifest"/);
+ for(const icon of manifest.icons){const r=await req(icon.src);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/png');const b=Buffer.from(await r.arrayBuffer());assert.equal(b.readUInt32BE(16),Number(icon.sizes.split('x')[0]));assert.equal(b.readUInt32BE(20),Number(icon.sizes.split('x')[1]));}
+ assert.equal((await req('/icons/mimetic-180.png')).status,200);
+ const sw=await req('/sw.js');assert.equal(sw.status,200);assert.match(sw.headers.get('content-type'),/javascript/);assert.match(sw.headers.get('cache-control'),/no-cache/);
+ assert.equal((await req('/offline.html')).status,200);
  assert.equal((await (await req('/api/me',undefined,'',{'oai-authenticated-user-id':'fake','oai-authenticated-user-email':owner})).json()).category,'NO SOCIO');
  assert.equal((await req('/api/auth/activate',{token,password:'password-test-123456'},'',{Origin:'https://evil.test'})).status,403);
  assert.equal((await (await req('/api/auth/config')).json()).mailEnabled,false);

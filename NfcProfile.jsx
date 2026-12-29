@@ -1,4 +1,5 @@
 import React,{useEffect} from 'react';
+import PwaInstall from './PwaInstall.jsx';
 import {useCrew} from './ShipPlan';
 import {Radio,ArrowUpRight,ArrowLeft,UserRound} from 'lucide-react';
 
@@ -27,7 +28,7 @@ export default function NfcProfile({id}){
     <div className="nfc-portrait"><div className="nfc-orbit" aria-hidden="true"><div className="nfc-orbit-inner">{publicContact(member.avatar)?<img src={member.avatar} alt={member.name} style={{width:'100%',height:'100%',objectFit:'cover'}}/>:<UserRound size={62} strokeWidth={1}/>}</div></div><div className="nfc-studio"><span>ESTUDIO</span><strong>{String(member.studio).padStart(2,'0')}</strong></div><span className="nfc-portrait-caption">MIMETIC LAB</span></div>
     <div className="nfc-main"><span className="nfc-category"><i/> {member.category||'AL13N5'}</span><h1>{member.name}</h1><p className="nfc-role">{member.leader?'Líder de la nave nodriza':member.relation||'Tripulación de Mimetic Lab'}</p><p className="nfc-location">{member.studio===0?'Puente de mando · Estudio 00':'Estudio '+String(member.studio).padStart(2,'0')+' · Cubierta '+(member.studio<10?'A':'B')}</p>
     {member.activity&&<section className="nfc-activity"><h2>Actividad</h2><p>{member.activity}</p></section>}
-    <div className="nfc-actions">{publicContact(member.contact)&&<a className="nfc-link nfc-link-primary" href={member.contact} target="_blank" rel="noopener noreferrer">Contacto / redes <ArrowUpRight size={19}/></a>}<a className="nfc-link" href={home}>Explorar MIMETIC <ArrowUpRight size={19}/></a><a className="nfc-link" href={home+'?seccion=acceso'}>Mi perfil / Acceso <ArrowUpRight size={19}/></a></div>
+    <div className="nfc-actions">{publicContact(member.contact)&&<a className="nfc-link nfc-link-primary" href={member.contact} target="_blank" rel="noopener noreferrer">Contacto / redes <ArrowUpRight size={19}/></a>}<a className="nfc-link" href={home}>Explorar MIMETIC <ArrowUpRight size={19}/></a><a className="nfc-link" href={home+'?seccion=acceso'}>Mi perfil / Acceso <ArrowUpRight size={19}/></a><PwaInstall/></div>
     </div>
    </>}
    <footer className="nfc-footer"><span>MÚSICA INHUMANA</span><a href={home}><ArrowLeft size={13}/> Volver a la nave</a></footer>

@@ -169,3 +169,9 @@
 @container(max-width:720px){.deck-grid,.deck-grid-lower{grid-template-columns:repeat(4,minmax(0,1fr))}.deck-room{padding:9px;min-height:85px}}
 @container(max-width:420px){.deck-grid,.deck-grid-lower{grid-template-columns:repeat(2,minmax(0,1fr))}.deck-floor{padding:9px}.deck-floor-hull{padding:6px}.deck-corridor{font-size:8px}.deck-floor-header{font-size:10px}}
 @media(max-width:600px){.gallery-stream-track{--card-width:90%}.gallery-stream-toolbar select{max-width:170px}.studio-directory-panel{padding:12px}.studio-profile-grid{grid-template-columns:1fr}}
+
+/* Installable MIMETIC app */
+.pwa-install{position:relative;max-width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:8px}.pwa-install .btn{white-space:nowrap;gap:8px}.pwa-instructions{width:min(100%,350px);padding:16px;border:1px solid #62957a;background:#101b1b;color:#e3f4ed;box-shadow:0 12px 30px #0005;line-height:1.5}.pwa-instructions-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#a6f8ce;font:12px monospace}.pwa-instructions-head button{background:none;color:#a6f8ce;border:0;padding:4px;cursor:pointer}.pwa-instructions p{margin:10px 0;font-size:13px!important;line-height:1.5!important;color:#c4d7ce!important}.pwa-instructions p:last-child{margin-bottom:0}.pwa-instructions svg{vertical-align:middle}
+@media(display-mode:standalone){body{overscroll-behavior-y:contain}}
+
+.pwa-footer{margin:18px auto 0;display:grid;justify-content:center}.pwa-install>button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid #62957a;color:#a6f8ce;background:#101b1b;font:700 12px monospace;text-transform:uppercase;cursor:pointer}.pwa-install>button:hover{border-color:#a6f8ce;background:#19372b}.nfc-actions .pwa-install{width:100%}.nfc-actions .pwa-install>button{width:100%;min-height:53px}

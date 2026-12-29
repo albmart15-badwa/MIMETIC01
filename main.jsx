@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import App from './App.jsx';
 import {AuthPage} from './Auth.jsx';
 import NfcProfile from './NfcProfile.jsx';
+import {registerPwa} from './PwaInstall.jsx';
+registerPwa();
 const viewMode=new URLSearchParams(location.search).get('vista');
 const previewMode=viewMode==='visitante'||viewMode==='alien'||viewMode==='alienador';
 const previewStorage=new Map();

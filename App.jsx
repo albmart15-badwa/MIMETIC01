@@ -1,3 +1,4 @@
+import PwaInstall from './PwaInstall.jsx';
 import Profiles from './Profiles.jsx';
 import {loginUrl} from './Auth.jsx';
 import React, { useState, useEffect, useMemo } from "react";
@@ -907,6 +908,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
               <div className="mission-actions">
                 {visible("music")&&<button className="btn btn-primary" onClick={() => goTo("musica")}>Explorar frecuencias <span>◉</span></button>}
                 {visible("lab")&&<button className="btn btn-outline" onClick={() => {setSelectedLab(null);setSelectedDirectory(null);goTo("labDirectory")}}>{canEnterLab?"Acceso AL13N5":"Explorar los estudios"}</button>}
+                {!simulation&&<PwaInstall/>}
               </div>
             </section>
             <div className="viewport-frame">
@@ -1165,7 +1167,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
       )}
 
       {view !== "admin" && (
-        <div className="footer">{web.footer}</div>
+        <div className="footer">{web.footer}{!simulation&&view!=="inicio"&&<div className="pwa-footer"><PwaInstall/></div>}</div>
       )}
 
       {quickView && (

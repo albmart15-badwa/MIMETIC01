@@ -69,3 +69,9 @@ El remitente es la cuenta Gmail que instala el disparador. No hay envío hasta q
 Cada cuenta del servidor tiene su propia ficha, editable desde Mi acceso. Los AL13NAD0R35 pueden editar todas las fichas desde Control → Perfiles de usuarios. El ID NFC no cambia al modificar alias, biografía, foto o contacto. La publicación del directorio requiere un estudio vinculado; Fer conserva su ficha inicial sin correo. El servidor calcula los permisos con el Worker y no acepta cambios de categoría ni de estudio desde el editor de perfil. El correo vinculado es privado. Las ediciones web de la ficha tienen prioridad sobre la importación pública de Sheets; no se escriben de vuelta en la hoja. Los enlaces NFC de GitHub Pages redirigen a la ficha viva de Railway.
 
 La administración puede renovar una invitación pendiente sin cambiar la contraseña de una cuenta ya activada. Los códigos de invitación son de un solo uso, caducan en siete días y nunca se guardan en claro en la base de datos.
+
+### Aplicación instalable (PWA)
+
+La aplicación oficial se instala desde la [web en vivo](https://mimetic-production.up.railway.app/) pulsando **Instalar app**. Android/Chrome o Edge pueden mostrar un diálogo nativo; en iPhone/iPad abrir Safari y usar Compartir → Añadir a pantalla de inicio. El espejo de GitHub Pages no anuncia la instalación porque no dispone del servidor de usuarios.
+
+Se mantiene el mismo inicio de sesión y los roles existentes. La aplicación necesita internet para sus operaciones; el service worker solo conserva una pantalla offline genérica, nunca respuestas de API, fotos de usuarios ni datos de sesión.
