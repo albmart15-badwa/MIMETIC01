@@ -7,6 +7,7 @@ import {promisify} from 'node:util';
 import {Readable} from 'node:stream';
 import {DEFAULT_CONTENT} from './defaults.mjs';
 import {createCrewSync} from './crew-sync.mjs';
+import {makeMailBridge} from './mail-bridge.mjs';
 const scrypt=promisify(scryptCallback), port=Number(process.env.PORT||3000);
 const origin=new URL(process.env.PUBLIC_URL|| (process.env.RAILWAY_PUBLIC_DOMAIN?'https://'+process.env.RAILWAY_PUBLIC_DOMAIN:'http://127.0.0.1:'+port)).origin;
 const dir=resolve(process.env.DATA_DIR||'data'),dist=resolve('dist');
@@ -50,9 +51,11 @@ const cookie=(value,maxAge)=>'mimetic_session='+value+'; Path=/; HttpOnly; SameS
 function session(a){const t=token();db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(sha(t),a.email,now()+30*day);return json({ok:true},200,{'Set-Cookie':cookie(t,30*86400)})}
 function readSession(h){const t=(h.get('cookie')||'').match(/(?:^|;\s*)mimetic_session=([\w-]{43})(?:;|$)/)?.[1];return t?{hash:sha(t),account:db.prepare('SELECT a.* FROM sessions s JOIN accounts a ON a.email=s.email WHERE s.token_hash=? AND s.expires>?').get(sha(t),now())}:{}}
 const attempts=new Map();function limited(key,max){const t=now();for(const [k,v] of attempts)if(v.until<t)attempts.delete(k);const v=attempts.get(key)||{count:0,until:t+900000};v.count++;attempts.set(key,v);return v.count>max}
-const mailEnabled=!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+const resendEnabled=!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+const mailBridge=makeMailBridge({db,secret:process.env.GMAIL_BRIDGE_SECRET,origin,transaction});
+const mailEnabled=()=>resendEnabled||mailBridge.online();
 async function auth(req,path,account,sess,ip){
- if(path==='/api/auth/config'&&req.method==='GET')return json({mailEnabled});
+ if(path==='/api/auth/config'&&req.method==='GET')return json({mailEnabled:mailEnabled()});
  if(req.method!=='POST')return json({error:'Método no permitido'},405);
  if(req.headers.get('origin')!==origin)return json({error:'Origen no autorizado'},403);
  if(path==='/api/auth/logout'){if(sess.hash)db.prepare('DELETE FROM sessions WHERE token_hash=?').run(sess.hash);return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
@@ -87,9 +90,10 @@ async function auth(req,path,account,sess,ip){
   return json({link:origin+'/?seccion=login#activar='+t});
  }
  if(path==='/api/auth/request'){
-  if(!mailEnabled)return json({error:'El correo automático todavía no está configurado.'},503);
+  if(!mailEnabled())return json({error:'El correo automático todavía no está configurado.'},503);
   if(!validEmail(email))return json({error:'Correo inválido'},400);
   if(limited('mail:'+email,3))return json({ok:true});
+  if(!resendEnabled){mailBridge.enqueue(email);return json({ok:true})}
   const t=token();db.prepare('INSERT INTO mail_tokens VALUES (?,?,?)').run(sha(t),email,now()+900000);
   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[email],subject:'Acceso a MIMETIC',text:'Entra en MIMETIC: '+origin+'/?seccion=login#correo='+t+' (15 minutos)'})});
   if(!r.ok)console.error('No se pudo enviar correo:',r.status);
@@ -118,7 +122,13 @@ const server=http.createServer(async (incoming,res)=>{
    let body; if(!['GET','HEAD'].includes(method)){const chunks=[];let len=0;for await(const c of incoming){len+=c.length;if(len>28*1024*1024){res.writeHead(413);res.end();return}chunks.push(c)}body=Buffer.concat(chunks)}
    const req=new Request(origin+url.pathname+url.search,{method,headers:h,...(body?{body}:{})});
    let r;
-   if(path==='/api/admin/sheets'){
+   if(path==='/api/mail/claim'){
+    if(method!=='POST'||!mailBridge.authorized(h.get('authorization')))r=json({error:'No autorizado'},403);
+    else r=json({job:mailBridge.claim()});
+   }else if(path==='/api/admin/mail'){
+    const access=await(await worker.fetch(new Request(origin+'/api/me',{headers:h}),env)).json();
+    r=method==='GET'&&access.admin?json({resendEnabled,...mailBridge.status()}):json({error:'Acceso administrativo requerido'},403);
+   }else if(path==='/api/admin/sheets'){
     const access=await(await worker.fetch(new Request(origin+'/api/me',{headers:h}),env)).json();
     if(!access.admin)r=json({error:'Acceso administrativo requerido'},403);
     else if(method==='GET')r=json(crewSync.status());

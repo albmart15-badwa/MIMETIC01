@@ -17,3 +17,10 @@ export function SheetsPanel(){const [status,setStatus]=useState(null),[error,set
  const load=async(method='GET')=>{setBusy(true);setError('');try{const r=await fetch('/api/admin/sheets',{method});if(!r.ok)throw Error('No se pudo consultar la conexión');setStatus(await r.json())}catch(e){setError(e.message)}finally{setBusy(false)}};
  useEffect(()=>{load()},[]);
  return <section className="control-panel"><h3>Google Sheets · Tripulación</h3>{status?<><p>{!status.configured?'Pendiente de configurar credenciales en el servidor.':status.failed?'Error de sincronización. Se mantiene la última versión disponible.':status.lastSync?'Sincronización activa.':'Esperando primera sincronización.'}</p><p>{status.count} fichas públicas · {status.lastSync?'Última actualización: '+new Date(status.lastSync).toLocaleString('es-ES'):'Listado inicial'}</p><p>El directorio lee los perfiles públicos. Los permisos y las altas se autorizan en MIMETIC.</p><button className="btn btn-outline" disabled={busy||!status.configured} onClick={()=>load('POST')}>Sincronizar ahora</button></>:<p>{error||'Comprobando conexión…'}</p>}</section>}
+
+export function MailStatusPanel(){
+ const [status,setStatus]=useState(null),[error,setError]=useState('');
+ const load=()=>{setError('');fetch('/api/admin/mail').then(async r=>{if(!r.ok)throw Error('No se pudo consultar el correo.');setStatus(await r.json())}).catch(e=>setError(e.message))};
+ useEffect(load,[]);
+ return <section className="control-panel"><h3>Correo de acceso</h3><p>{error||(!status?'Comprobando…':status.resendEnabled?'Proveedor de correo configurado.':status.online?'Gmail conectado · envío disponible.':status.configured?'Gmail pendiente de autorización en Google Apps Script.':'Gmail no configurado.')}</p><button className="btn btn-outline" onClick={load}>Comprobar conexión</button></section>
+}

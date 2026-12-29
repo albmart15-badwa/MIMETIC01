@@ -52,3 +52,15 @@ En la hoja AL13N5, completa K (Actividad pública) y L (Contacto público HTTPS)
 ## Sincronización en la nave alojada
 
 En Railway → servicio mimetic → Variables, configura MIMETIC_SHEET_ID y GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON (cuenta de servicio de Google Cloud con acceso de lector al documento concreto). El servidor actualiza cada 15 minutos las fichas públicas AL13N5, mantiene la última versión correcta en el volumen y ofrece un botón de sincronización manual bajo Control → Accesos. Sin credenciales conserva el listado inicial. Cambiar una ficha del directorio no cambia permisos de acceso: estos se gestionan con la autorización del servidor.
+
+## Correo gratuito desde Gmail (sin dominio propio)
+
+Alternativa a Resend para la beta: una cuenta de Gmail dedicada y un proyecto privado de Google Apps Script ejecutan `integrations/gmail-bridge.gs`. No es necesario desplegar una aplicación web pública ni guardar una contraseña de Gmail. El script consulta una cola de MIMETIC por HTTPS una vez por minuto y envía exclusivamente los enlaces de acceso solicitados. El servidor mantiene los permisos del Worker, los enlaces son de un solo uso y caducan a los 15 minutos. El límite de la cola es 75 solicitudes por 24 horas, por debajo de la cuota de 100 destinatarios diarios de Apps Script para cuentas personales.
+
+1. En Railway, variable privada `GMAIL_BRIDGE_SECRET`: generar una cadena aleatoria de al menos 32 caracteres. No colocarla en GitHub ni en el frontend.
+2. En la cuenta Gmail destinada a MIMETIC, crear un proyecto en https://script.google.com/ y copiar el contenido de `integrations/gmail-bridge.gs`.
+3. En Configuración del proyecto → Propiedades de secuencia de comandos, añadir `MIMETIC_MAIL_SECRET` con el mismo valor de Railway.
+4. Seleccionar la función `instalar` y ejecutarla una vez. Autorizar el envío de correo y las conexiones HTTPS. Esto instala el disparador privado de un minuto.
+5. La opción de enlace por correo aparece cuando el servidor recibe la primera consulta autenticada. Comprobar con una cuenta de prueba. Si no llega el correo, revisar spam y solicitar otro enlace pasado un minuto; el servidor no registra el contenido de los mensajes ni el secreto.
+
+El remitente es la cuenta Gmail que instala el disparador. No hay envío hasta que el propietario lo autorice. Si se desconecta o agota su cuota, el acceso con contraseña y las invitaciones manuales siguen funcionando.

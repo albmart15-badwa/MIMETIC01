@@ -3,19 +3,38 @@ import {spawn} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
+const bridgeSecret='test-secret-which-is-longer-than-thirty-two-characters';
 const data=mkdtempSync(tmpdir()+'/mimetic-'),origin='http://127.0.0.1:41047',token='test-activation-unique',owner='owner@example.test';
 let child;
-async function start(){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
+async function start(){child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:'41047',PUBLIC_URL:origin,DATA_DIR:data,GMAIL_BRIDGE_SECRET:bridgeSecret,MIMETIC_OWNER_EMAIL:owner,MIMETIC_BOOTSTRAP_INVITES:JSON.stringify([{email:owner,name:'Owner',studio:0,role:'owner',tokenHash:createHash('sha256').update(token).digest('hex')}])},stdio:'inherit'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
 async function stop(){if(child&&!child.killed){child.kill();await new Promise(r=>child.once('exit',r))}}
 const req=(path,body,cookie='',headers={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
 try{
  await start();
  assert.equal((await (await req('/api/me',undefined,'',{'oai-authenticated-user-id':'fake','oai-authenticated-user-email':owner})).json()).category,'NO SOCIO');
  assert.equal((await req('/api/auth/activate',{token,password:'password-test-123456'},'',{Origin:'https://evil.test'})).status,403);
+ assert.equal((await (await req('/api/auth/config')).json()).mailEnabled,false);
+ assert.equal((await req('/api/mail/claim',{})).status,403);
+ const poll=()=>req('/api/mail/claim',{},'',{Authorization:'Bearer '+bridgeSecret});
+ assert.equal((await (await poll()).json()).job,null);
+ assert.equal((await (await req('/api/auth/config')).json()).mailEnabled,true);
+ assert.equal((await req('/api/auth/request',{email:'visitor@example.test'})).status,200);
+ assert.equal((await req('/api/auth/request',{email:'visitor@example.test'})).status,200);
+ const job=(await (await poll()).json()).job;
+ assert.equal(job.to,'visitor@example.test');
+ assert.equal((await (await poll()).json()).job,null);
+ const linkToken=/correo=([A-Za-z0-9_-]+)/.exec(job.body)[1];
+ const verified=await req('/api/auth/verify',{token:linkToken});
+ assert.equal(verified.status,200);
+ const visitor=verified.headers.get('set-cookie').split(';')[0];
+ assert.equal((await (await req('/api/me',undefined,visitor)).json()).category,'NO SOCIO');
+ assert.equal((await req('/api/auth/verify',{token:linkToken})).status,400);
+ assert.equal((await req('/api/admin/mail',undefined,visitor)).status,403);
  const activation=await req('/api/auth/activate',{token,password:'password-test-123456'});assert.equal(activation.status,200);
  const cookie=activation.headers.get('set-cookie').split(';')[0];
  assert.equal((await req('/api/auth/activate',{token,password:'password-test-123456'})).status,400);
- const identity=await (await req('/api/me',undefined,cookie)).json();assert.equal(identity.admin,true);assert.equal(identity.labMemberships[0].id,'0');
+ const identity=await (await req('/api/me',undefined,cookie)).json();assert.equal(identity.admin,true);
+ assert.equal((await (await req('/api/admin/mail',undefined,cookie)).json()).online,true);assert.equal(identity.labMemberships[0].id,'0');
  assert.equal((await req('/api/admin/sheets')).status,403);
  assert.equal((await req('/api/admin/sheets',{},cookie,{'Origin':'https://evil.test'})).status,403);
  assert.equal((await (await req('/api/admin/sheets',undefined,cookie)).json()).configured,false);
