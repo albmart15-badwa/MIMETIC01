@@ -1,4 +1,4 @@
-import {BrandLogo,brandImages,FamilyArt} from "./Brand";
+import {BrandLogo,FamilyArt} from "./Brand";
 import PwaInstall from './PwaInstall.jsx';
 import Profiles from './Profiles.jsx';
 import {loginUrl} from './Auth.jsx';
@@ -912,10 +912,10 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
                 {!simulation&&<PwaInstall/>}
               </div>
             </section>
-            <div className="viewport-frame alien-viewport">
-              <img className="alien-hero-image" src={brandImages.studio} alt="Tripulación extraterrestre produciendo música electrónica en la nave" fetchPriority="high" width="1440" height="810"/>
-              <div className="viewport-label"><span>◈ NÚCLEO SONORO</span><span>MIMETIC MUSIC</span></div>
-              <div className="viewport-bottom"><div className="signal-bars">{Array.from({length:23},(_,i)=><i key={i} style={{height: 5+((i*17)%22),animationDelay: i*.07+'s'}}/>)}</div><span>MÚSICA INHUMANA</span></div>
+            <div className="viewport-frame">
+              <div className="viewport-label"><span>◈ NÚCLEO SONORO</span><span>VISUALIZADOR</span></div>
+              <Radar/>
+              <div className="viewport-bottom"><div className="signal-bars">{Array.from({length:23},(_,i)=><i key={i} style={{height: 5+((i*17)%22),animationDelay: i*.07+'s'}}/>)}</div><span>SEÑAL VISUAL</span></div>
             </div>
           </div>
           <div className="module-heading"><div><div className="eyebrow">NAVEGACIÓN</div><h2>Explora la nave</h2></div><div className="section-rule"/></div>
@@ -937,7 +937,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
 
       {view === "musica" && (
         <main className="bridge music-page"><div className="bridge-top"><button className="text-back" onClick={()=>goTo("inicio")}>‹ Puente de mando</button><span>NÚCLEO / MÚSICA INHUMANA</span></div>
-          <div className="music-header music-alien-header"><div><div className="eyebrow">MIMETIC</div><h1>MÚSICA <em>INHUMANA.</em></h1><p>El sonido es el núcleo de la nave.</p></div><img src={brandImages.engineer} alt="Productor extraterrestre en un laboratorio musical" width="1200" height="800" loading="lazy"/></div>
+          <div className="music-header"><div className="eyebrow">MIMETIC</div><h1>MÚSICA <em>INHUMANA.</em></h1><p>El sonido es el núcleo de la nave.</p></div>
           <div className="music-grid"><div className="viewport-frame"><div className="viewport-label"><span>◉ NÚCLEO SONORO</span><span>VISUALIZADOR</span></div><Radar/></div><section className="music-archive"><div className="eyebrow">ARCHIVO SONORO</div><h2>Transmisiones</h2>{content.music.length?<MediaCards items={content.music} kind="music"/>:<><p>Aún no se han añadido lanzamientos, sesiones ni material musical.</p><div className="empty-signal">◌ &nbsp; A la espera de nuevas frecuencias</div></>}<section className="lab-section"><h2>Estudios de la nave</h2><LabCards items={labPublic.items.filter(x=>x.type==="publication"&&["music","both"].includes(x.destination))} empty="Todavía no hay transmisiones de los estudios."/></section><button className="btn btn-outline" onClick={()=>goTo("inicio")}>Volver a la nave</button></section></div>
         </main>
       )}
