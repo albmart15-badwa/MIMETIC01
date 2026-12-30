@@ -1,5 +1,6 @@
 import {BrandLogo,FamilyArt} from "./Brand";
 import PwaInstall from './PwaInstall.jsx';
+import Notifications from './Notifications.jsx';
 import Profiles from './Profiles.jsx';
 import {loginUrl} from './Auth.jsx';
 import React, { useState, useEffect, useMemo } from "react";
@@ -413,6 +414,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
   const simulation=visitorPreview||alienPreview||adminPreview;
   const [view, setView] = useState(adminPreview?"admin":alienPreview?(initialSection==="eventos"?"events":"labWorkspace"):initialSection==="acceso"?"access":initialSection==="inefablecard"?"vip":"inicio");
   const [labTab,setLabTab]=useState("studio");
+  const [noticeTarget,setNoticeTarget]=useState({channel:"general",key:0});
   const [content,setContent]=useState(adminPreview?getAdminDemoConfig(DEFAULT_CONTENT):alienPreview?{...DEFAULT_CONTENT,food:demoFood,events:demoEvents}:DEFAULT_CONTENT);
   const labPublic=useLabPublic();
   const [selectedDirectory,setSelectedDirectory]=useState(null);
@@ -891,7 +893,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
             {alienAccess&&visible("food")&&<button className={"nav-link"+(view==="foodInfo"?" active":"")} onClick={()=>goTo("foodInfo")}>mEATmetic</button>}{visible("vip")&&<button className={"nav-link" + (view === "vip" ? " active" : "")} onClick={() => goTo("vip")}>INEFABLECARD</button>}
             {visible("lab")&&<button className={"nav-link"+(view==="galeria"?" active":"")} onClick={()=>{goTo("galeria")}}>Galería</button>}{visible("events")&&<button className={"nav-link" + (view === "events" ? " active" : "")} onClick={()=>goTo("events")}>Eventos</button>}{identity?.admin&&<><button className={"nav-link" + (view === "admin" ? " active" : "")} onClick={() => goTo("admin")}>Control</button><a className="nav-link visitor-link" href={import.meta.env.BASE_URL+"?vista=visitante"}>Vista visitante</a><a className="nav-link visitor-link" href={import.meta.env.BASE_URL+"?vista=alien"}>Vista AL13N5</a></>}
           </nav>
-          <button className={"crew-category "+(alienAccess?"crew-privileged":"")} title="Mi acceso" onClick={()=>goTo("access")}>{category} · Mi acceso</button><button className="cart-btn" onClick={openDrawer} aria-label="Carrito">
+          <button className={"crew-category "+(alienAccess?"crew-privileged":"")} title="Mi acceso" onClick={()=>goTo("access")}>{category} · Mi acceso</button>{!simulation&&identity?.email&&eventAccess&&import.meta.env.BASE_URL==='/'&&<Notifications key={identity.email} identity={identity} initialOpen={initialSection==='avisos'} onOpen={n=>{if(n.kind==='chat'){setLabTab("chat");setContactDraft("");setNoticeTarget(t=>({channel:n.scope,key:t.key+1}));goTo("labWorkspace")}else{setNoticeTarget(t=>({...t,key:t.key+1}));refreshContent();goTo("events")}}}/>}<button className="cart-btn" onClick={openDrawer} aria-label="Carrito">
             <ShoppingBag size={18} />
             {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
           </button>
@@ -944,9 +946,9 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
 
       {view === "galeria"&&<Gallery studios={STUDIOS} onBack={()=>goTo("inicio")} items={labPublic.items} loaded={labPublic.loaded} error={labPublic.error} onLab={()=>{setSelectedDirectory(null);goTo("labDirectory")}}/>}
       {view === "labDirectory"&&<LabDirectory studios={STUDIOS} selected={selectedDirectory} onSelect={setSelectedDirectory} onBack={()=>goTo("inicio")} identity={identity} items={labPublic.items} onGallery={()=>goTo("galeria")} onAgenda={()=>goTo("events")} onAccess={()=>goTo("access")} onManage={id=>{setContactDraft("");setLabTab("studio");setSelectedLab(id);goTo("labWorkspace")}} onContact={name=>{setContactDraft("Para "+name+": ");setLabTab("chat");setSelectedLab(null);goTo("labWorkspace")}}/>}
-      {view === "labWorkspace"&&<><LabWorkspace identity={identity} studios={STUDIOS} initialStudio={selectedLab} initialTab={labTab} initialMessage={contactDraft} onAgenda={()=>goTo("events")} onBack={()=>goTo("labDirectory")} onPublished={labPublic.refresh}/>{!canEnterLab&&<div className="bridge"><MembershipPanel mode="alien" identity={identity} onChanged={refreshContent} simulation={simulation}/></div>}{identity?.labMemberships?.length>0&&<div className="bridge" style={{paddingTop:0}}><button className="btn btn-outline" onClick={()=>{setAlienStudio(STUDIOS.find(s=>String(s.id)===identity.labMemberships[0].id)?.id||identity.labMemberships[0].id);goTo("socios")}}>Áreas y beneficios AL13N5</button></div>}</>}
+      {view === "labWorkspace"&&<><LabWorkspace key={noticeTarget.key} initialChannel={noticeTarget.channel} identity={identity} studios={STUDIOS} initialStudio={selectedLab} initialTab={labTab} initialMessage={contactDraft} onAgenda={()=>goTo("events")} onBack={()=>goTo("labDirectory")} onPublished={labPublic.refresh}/>{!canEnterLab&&<div className="bridge"><MembershipPanel mode="alien" identity={identity} onChanged={refreshContent} simulation={simulation}/></div>}{identity?.labMemberships?.length>0&&<div className="bridge" style={{paddingTop:0}}><button className="btn btn-outline" onClick={()=>{setAlienStudio(STUDIOS.find(s=>String(s.id)===identity.labMemberships[0].id)?.id||identity.labMemberships[0].id);goTo("socios")}}>Áreas y beneficios AL13N5</button></div>}</>}
       {view==="foodInfo"&&<main className="bridge"><div className="bridge-top"><button className="text-back" onClick={()=>goTo("inicio")}>‹ Puente de mando</button><span>mEATmetic / ÁREA INTERNA</span></div><div className="lab-gallery-title"><div><div className="eyebrow">MIMETIC</div><h1>mEATmetic</h1><p>{web.foodDescription}</p></div></div>{alienAccess?<section className="lab-section"><h2>Catálogo AL13N5</h2>{content.food.length?<MediaCards items={content.food} kind="food"/>:<p>Próximamente nuevos productos.</p>}</section>:<section className="control-panel"><h2><Lock size={18}/> Solo AL13N5</h2><p>El catálogo de comida y restauración es exclusivo de personas con estudio o vinculadas a uno de ellos.</p><button className="btn btn-outline" onClick={()=>{setSelectedDirectory(null);goTo("labDirectory")}}>Conocer los estudios</button></section>}</main>}
-      {view==="events"&&<Agenda identity={identity} studios={STUDIOS} baseEvents={content.events} onBack={()=>goTo("inicio")} onChat={()=>{setContactDraft("");setLabTab("chat");goTo("labWorkspace")}}/>}
+      {view==="events"&&<Agenda key={noticeTarget.key} identity={identity} studios={STUDIOS} baseEvents={content.events} onBack={()=>goTo("inicio")} onChat={()=>{setContactDraft("");setLabTab("chat");goTo("labWorkspace")}}/>}
       {view === "socios" && (
         <div className="container" style={{ paddingTop: 50 }}>
           {!identity?.labMemberships?.length ? (

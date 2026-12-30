@@ -9,6 +9,7 @@ import {DEFAULT_CONTENT} from './defaults.mjs';
 import {createCrewSync} from './crew-sync.mjs';
 import {makeMailBridge} from './mail-bridge.mjs';
 import {createProfiles} from './profiles.mjs';
+import {createNotifications} from './notifications.mjs';
 const scrypt=promisify(scryptCallback), port=Number(process.env.PORT||3000);
 const origin=new URL(process.env.PUBLIC_URL|| (process.env.RAILWAY_PUBLIC_DOMAIN?'https://'+process.env.RAILWAY_PUBLIC_DOMAIN:'http://127.0.0.1:'+port)).origin;
 const dir=resolve(process.env.DATA_DIR||'data'),dist=resolve('dist');
@@ -86,7 +87,7 @@ async function auth(req,path,account,sess,ip){
  if(path==='/api/auth/config'&&req.method==='GET')return json({mailEnabled:mailEnabled()});
  if(req.method!=='POST')return json({error:'Método no permitido'},405);
  if(req.headers.get('origin')!==origin)return json({error:'Origen no autorizado'},403);
- if(path==='/api/auth/logout'){if(sess.hash)db.prepare('DELETE FROM sessions WHERE token_hash=?').run(sess.hash);return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
+ if(path==='/api/auth/logout'){if(sess.hash){notifications.invalidate(sess.hash);db.prepare('DELETE FROM sessions WHERE token_hash=?').run(sess.hash);}return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
  if(limited('ip:'+ip,60))return json({error:'Demasiados intentos. Espera 15 minutos.'},429);
  let b;try{b=await req.json()}catch{return json({error:'Datos inválidos'},400)}
  const email=emailOf(b.email),pw=String(b.password||'');
@@ -144,6 +145,7 @@ const getAccess=async email=>{
  const headers=a?{'oai-authenticated-user-id':a.id,'oai-authenticated-user-email':a.email}:{};
  return (await worker.fetch(new Request(origin+'/api/me',{headers}),env)).json();
 };
+const notifications=createNotifications({db,getAccess,origin,transaction});
 const profiles=createProfiles({db,getRoster:()=>crewSync.publicRoster,getAccess,initialInvites:JSON.parse(process.env.MIMETIC_BOOTSTRAP_INVITES||'[]')});
 // Private, owner-authorized one-time member provisioning. Never store plaintext invitation tokens.
 // Membership is managed thereafter through the existing beta access administration.
@@ -183,7 +185,9 @@ const server=http.createServer(async (incoming,res)=>{
    let body; if(!['GET','HEAD'].includes(method)){const chunks=[];let len=0;for await(const c of incoming){len+=c.length;if(len>28*1024*1024){res.writeHead(413);res.end();return}chunks.push(c)}body=Buffer.concat(chunks)}
    const req=new Request(origin+url.pathname+url.search,{method,headers:h,...(body?{body}:{})});
    let r;
-   if(path==='/api/profiles'){
+   if(path==='/api/notifications'||path.startsWith('/api/notifications/')){
+    r=await notifications.api(req,path,a,sess,json);
+   }else if(path==='/api/profiles'){
     if(!a)r=json({error:'Inicia sesión'},401);
     else{
      const access=await getAccess(a.email);
@@ -205,7 +209,25 @@ const server=http.createServer(async (incoming,res)=>{
     else if(method==='GET')r=json(crewSync.status());
     else if(method==='POST'&&h.get('origin')===origin)r=json(await crewSync.sync());
     else r=json({error:'Método u origen no autorizado'},403);
-   }else r=path.startsWith('/api/auth/')?await auth(req,path,a,sess,incoming.socket.remoteAddress):await worker.fetch(req,env);
+   }else{
+    const legacyUpdate=a&&path==='/api/admin/config'&&method==='PUT';
+    const oldEvents=legacyUpdate?notifications.configEvents():null;
+    r=path.startsWith('/api/auth/')?await auth(req,path,a,sess,incoming.socket.remoteAddress):await worker.fetch(req,env);
+    if(a&&r.ok){try{
+     if(path==='/api/lab/chat'&&method==='POST'){
+      const {id}=await r.clone().json(),msg=db.prepare('SELECT channel,sender_name,studio_name FROM lab_messages WHERE id=?').get(id);
+      if(msg)await notifications.publish({sender:a.email,kind:'chat',scope:msg.channel,ref:id,title:'Nuevo mensaje · '+msg.sender_name+' · '+(msg.channel==='general'?'General Lab':msg.studio_name)});
+     }else if(path==='/api/agenda'&&['POST','PUT'].includes(method)){
+      const e=await r.clone().json();
+      if(e.published)await notifications.publish({sender:a.email,kind:e.meeting?'meeting':'event',scope:e.audience,ref:e.id,title:(e.meeting?'¡ALIENS A MÍ! · ':method==='PUT'?'Evento actualizado · ':'Nuevo evento · ')+e.title});
+     }else if(legacyUpdate){
+      for(const e of notifications.configEvents()){
+       if(!e.id||e.published===false||JSON.stringify(e)===JSON.stringify(oldEvents.find(o=>String(o.id)===String(e.id))))continue;
+       await notifications.publish({sender:a.email,kind:'legacy',scope:e.audience||'AL13N5',ref:e.id,title:'Agenda · '+e.title});
+      }
+     }
+    }catch(error){console.error('No se pudo crear el aviso:',error.message)}}
+   }
    res.writeHead(r.status,Object.fromEntries(r.headers));if(r.body)Readable.fromWeb(r.body).pipe(res);else res.end();return;
   }
   if(!['GET','HEAD'].includes(method)||path.split('/').some(s=>s.startsWith('.'))||path.startsWith('/server/')||path==='/server'){res.writeHead(404);res.end();return}

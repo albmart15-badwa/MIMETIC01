@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {createECDH,randomBytes,hkdfSync,createDecipheriv,createPublicKey,verify} from 'node:crypto';
+import {validSubscription,pushKey,pushRequest} from './notifications.mjs';
+const peer=createECDH('prime256v1'),publicPeer=peer.generateKeys(),auth=randomBytes(16),key=pushKey();
+const sub={endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:publicPeer.toString('base64url'),auth:auth.toString('base64url')}};
+assert.equal(validSubscription(sub),true);
+for(const endpoint of ['http://fcm.googleapis.com/fcm/send/test','https://fcm.googleapis.com.evil.test/send','https://fcm.googleapis.com:444/send','https://user@fcm.googleapis.com/send','https://localhost/send'])assert.equal(validSubscription({...sub,endpoint}),false);
+const req=pushRequest(sub,key,'https://mimetic.example');
+const [head,body,sig]=req.headers.Authorization.match(/t=([^,]+)/)[1].split('.');
+assert.equal(JSON.parse(Buffer.from(body,'base64url')).aud,'https://fcm.googleapis.com');
+assert.equal(verify('sha256',Buffer.from(head+'.'+body),{key:createPublicKey({key:key.privateJwk,format:'jwk'}),dsaEncoding:'ieee-p1363'},Buffer.from(sig,'base64url')),true);
+const salt=req.body.subarray(0,16),length=req.body[20],sender=req.body.subarray(21,21+length),encrypted=req.body.subarray(21+length);
+const hk=(secret,s,info,len)=>Buffer.from(hkdfSync('sha256',secret,s,info,len));
+const ikm=hk(peer.computeSecret(sender),auth,Buffer.concat([Buffer.from('WebPush: info\0'),publicPeer,sender]),32);
+const cek=hk(ikm,salt,Buffer.from('Content-Encoding: aes128gcm\0'),16),nonce=hk(ikm,salt,Buffer.from('Content-Encoding: nonce\0'),12);
+const d=createDecipheriv('aes-128-gcm',cek,nonce);d.setAuthTag(encrypted.subarray(-16));
+assert.deepEqual(Buffer.concat([d.update(encrypted.subarray(0,-16)),d.final()]),Buffer.concat([Buffer.from('MIMETIC'),Buffer.from([2])]));
+console.log('PASS: Web Push endpoint validation, VAPID signature and encrypted payload round-trip.');

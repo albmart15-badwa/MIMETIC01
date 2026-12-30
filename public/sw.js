@@ -18,3 +18,28 @@ self.addEventListener('fetch',event=>{
     return (await cache.match(OFFLINE))||new Response('MIMETIC · Sin conexión. Vuelve a intentarlo.',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});
   }));
 });
+
+// Push carries no message text or member information. Actual notices stay behind login.
+self.addEventListener('push',event=>{
+  event.waitUntil((async()=>{
+    let unread=0;
+    try{
+      const response=await fetch('/api/notifications',{credentials:'include',cache:'no-store'});
+      if(response.status===401||response.status===403)return;
+      if(response.ok)unread=(await response.json()).unread||0;
+    }catch{}
+    await self.registration.showNotification('MIMETIC · Nueva transmisión',{
+      body:unread>1?unread+' avisos sin leer. Abre MIMETIC para consultarlos.':'Abre MIMETIC para consultar tus avisos.',
+      icon:'/icons/mimetic-192.png',badge:'/icons/mimetic-192.png',tag:'mimetic-communications',data:{path:'/?seccion=avisos'}
+    });
+  })());
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const client=tabs.find(c=>{const url=new URL(c.url);return url.origin===self.location.origin&&url.pathname==='/'&&!url.searchParams.has('perfil')&&!url.searchParams.has('vista')&&url.searchParams.get('seccion')!=='login'});
+    if(client){client.postMessage({type:'mimetic-notifications'});await client.focus()}
+    else await self.clients.openWindow('/?seccion=avisos');
+  })());
+});
