@@ -178,12 +178,12 @@
 
 /* Original mark in negative: screen blending removes the supplied pale background
    without distorting the letterforms or adding a rectangular logo plate. */
-.mimetic-logo-plate{display:block;position:relative;overflow:hidden;background:transparent;mix-blend-mode:screen;flex:none;width:200px;height:44px}
+.mimetic-logo-plate{display:block;position:relative;overflow:hidden;background:transparent;mix-blend-mode:screen;flex:none;width:232px;height:51px}
 .mimetic-logo-plate img{display:block;position:absolute;top:50%;left:0;width:100%;height:auto;max-width:none;transform:translateY(-56%);filter:grayscale(1) contrast(2.4) invert(1)}
 .tr-app .logo{flex-shrink:0}
-.nfc-header .mimetic-logo-plate{display:block;width:145px;height:34px}
+.nfc-header .mimetic-logo-plate{display:block;width:165px;height:38px}
 .auth-brand{margin-bottom:20px}
-.auth-brand .mimetic-logo-plate{width:min(220px,100%);height:48px}
+.auth-brand .mimetic-logo-plate{width:min(250px,100%);height:55px}
 .mimetic-family-band{margin-top:24px;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr) minmax(0,.8fr);gap:10px;overflow:hidden}
 .mimetic-family-band figure{margin:0;position:relative;overflow:hidden;border:1px solid #34564a;background:#080d0b;min-width:0;height:clamp(220px,26vw,360px)}
 .mimetic-family-band img{display:block;width:100%;height:100%;object-fit:cover}
@@ -192,5 +192,5 @@
 .family-alien img{object-position:center 45%}
 .family-alien figcaption{position:absolute;bottom:0;left:0;right:0;padding:40px 22px 18px;font:700 clamp(13px,1.6vw,23px) var(--font-mono);letter-spacing:.13em;color:#e3ffc4;background:linear-gradient(transparent,#030b06eb);text-shadow:0 1px 5px #000}
 @media(max-width:1120px){.tr-app .header-inner{flex-wrap:wrap;row-gap:12px}.tr-app .nav{order:3;flex:0 0 100%;width:100%;overflow-x:auto;padding-bottom:2px}.tr-app .logo{margin-right:auto}.tr-app .cart-btn{flex-shrink:0}}
-@media(max-width:800px){.mimetic-logo-plate{width:160px;height:36px}.mimetic-family-band{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(78vw,360px);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:5px}.mimetic-family-band figure{height:clamp(190px,50vw,320px);scroll-snap-align:start}}
-@media(max-width:430px){.mimetic-logo-plate{width:138px;height:32px}.family-alien figcaption{padding:32px 13px 10px}}
+@media(max-width:800px){.mimetic-logo-plate{width:180px;height:40px}.mimetic-family-band{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(78vw,360px);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:5px}.mimetic-family-band figure{height:clamp(190px,50vw,320px);scroll-snap-align:start}}
+@media(max-width:430px){.mimetic-logo-plate{width:150px;height:34px}.family-alien figcaption{padding:32px 13px 10px}}
