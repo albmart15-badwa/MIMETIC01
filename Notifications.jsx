@@ -52,6 +52,9 @@ export default function Notifications({identity,onOpen,initialOpen=false}){
    {data.unread?<BellRing size={20}/>:<Bell size={20}/>}
    {data.unread>0&&<span className="notification-count">{data.unread>99?'99+':data.unread}</span>}
   </button>
+  <button type="button" className={'notification-activate'+(data.pushEnabled?' is-active':'')} disabled={busy} onClick={()=>{setOpen(true);if(!data.pushEnabled)void togglePush()}} title={data.pushEnabled?'Gestionar notificaciones':'Recibir avisos de chat y eventos en este dispositivo'}>
+   {data.pushEnabled?<><Check size={14} aria-hidden="true"/><span>Notificaciones activas</span></>:<span>{busy?'Activando…':'Activa notificaciones'}</span>}
+  </button>
   {open&&<section className="notification-panel" aria-label="Centro de notificaciones">
    <div className="notification-heading"><div><div className="eyebrow">COMUNICACIONES</div><h2>Notificaciones</h2></div><button type="button" aria-label="Cerrar avisos" onClick={()=>setOpen(false)}><X size={20}/></button></div>
    <div className="notification-tools"><button className="btn btn-outline" onClick={togglePush} disabled={busy||!data.publicKey}><Bell size={15}/>{busy?'Preparando…':data.pushEnabled?'Desactivar avisos':'Activar avisos del móvil'}</button>{data.unread>0&&<button className="text-back" onClick={()=>mark(null,true)}><Check size={15}/> Marcar todos</button>}</div>
