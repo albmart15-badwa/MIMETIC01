@@ -1,3 +1,4 @@
+import {BrandLogo} from "./Brand";
 import React,{useEffect} from 'react';
 import PwaInstall from './PwaInstall.jsx';
 import {useCrew} from './ShipPlan';
@@ -23,7 +24,7 @@ export default function NfcProfile({id}){
  return <main className="nfc-screen" style={{'--nfc-accent':config?.accent||'#a6f8ce'}}>
   <style>{styles}</style>
   <div className="nfc-frame">
-   <header className="nfc-header"><a href={home} aria-label="MIMETIC inicio"><b>◈ MIMETIC_</b></a><span><Radio size={13}/> NFC / {member?.category||'AL13N5'}</span></header>
+   <header className="nfc-header"><a href={home} aria-label="MIMETIC inicio"><BrandLogo/></a><span><Radio size={13}/> NFC / {member?.category||'AL13N5'}</span></header>
    {!loaded?<p role="status" className="nfc-unavailable">Cargando ficha de tripulación…</p>:!member?<section className="nfc-unavailable"><h1>Perfil no disponible</h1><p>La ficha no está publicada o ha dejado de estar disponible.</p><a className="nfc-link" href={home}>Volver a MIMETIC <ArrowUpRight size={17}/></a></section>:<>
     <div className="nfc-portrait"><div className="nfc-orbit" aria-hidden="true"><div className="nfc-orbit-inner">{publicContact(member.avatar)?<img src={member.avatar} alt={member.name} style={{width:'100%',height:'100%',objectFit:'cover'}}/>:<UserRound size={62} strokeWidth={1}/>}</div></div><div className="nfc-studio"><span>ESTUDIO</span><strong>{String(member.studio).padStart(2,'0')}</strong></div><span className="nfc-portrait-caption">MIMETIC LAB</span></div>
     <div className="nfc-main"><span className="nfc-category"><i/> {member.category||'AL13N5'}</span><h1>{member.name}</h1><p className="nfc-role">{member.leader?'Líder de la nave nodriza':member.relation||'Tripulación de Mimetic Lab'}</p><p className="nfc-location">{member.studio===0?'Puente de mando · Estudio 00':'Estudio '+String(member.studio).padStart(2,'0')+' · Cubierta '+(member.studio<10?'A':'B')}</p>

@@ -1,3 +1,4 @@
+import {BrandLogo,brandImages,FamilyArt} from "./Brand";
 import PwaInstall from './PwaInstall.jsx';
 import Profiles from './Profiles.jsx';
 import {loginUrl} from './Auth.jsx';
@@ -881,7 +882,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
       {simulation&&<div className="visitor-preview-bar"><div><span className="visitor-preview-dot"/> <b>{adminPreview?"Vista AL13NAD0R35 · Superadmin":alienPreview?"Vista AL13N5 · Estudio 01":"Vista de visitante"}</b><span className="preview-detail"> · {adminPreview?"Panel de prueba · ningún cambio concede permisos reales":alienPreview?"Datos de ejemplo, chat y publicaciones simulados":"Simulación sin privilegios ni cambios en datos reales"}</span></div><a href={import.meta.env.BASE_URL}>Salir de la simulación</a></div>}
       {contentError&&<div className="control-status">{contentError}</div>}<header className="header">
         <div className="header-inner">
-          <button className="logo" onClick={() => goTo("inicio")}><span className="brand-symbol">◈</span> MIMETIC<span className="cursor">_</span></button>
+          <button className="logo" onClick={() => goTo("inicio")} aria-label="Mimetic Studios · Puente de mando"><BrandLogo/></button>
           <nav className="nav">
             <button className={"nav-link" + (view === "inicio" ? " active" : "")} onClick={() => goTo("inicio")}>Puente de mando</button>
             {visible("music")&&<button className={"nav-link" + (view === "musica" ? " active" : "")} onClick={() => goTo("musica")}>Música inhumana</button>}
@@ -911,10 +912,10 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
                 {!simulation&&<PwaInstall/>}
               </div>
             </section>
-            <div className="viewport-frame">
-              <div className="viewport-label"><span>◈ NÚCLEO SONORO</span><span>VISUALIZADOR</span></div>
-              <Radar/>
-              <div className="viewport-bottom"><div className="signal-bars">{Array.from({length:23},(_,i)=><i key={i} style={{height: 5+((i*17)%22),animationDelay: i*.07+'s'}}/>)}</div><span>SEÑAL VISUAL</span></div>
+            <div className="viewport-frame alien-viewport">
+              <img className="alien-hero-image" src={brandImages.studio} alt="Tripulación extraterrestre produciendo música electrónica en la nave" fetchPriority="high" width="1440" height="810"/>
+              <div className="viewport-label"><span>◈ NÚCLEO SONORO</span><span>MIMETIC MUSIC</span></div>
+              <div className="viewport-bottom"><div className="signal-bars">{Array.from({length:23},(_,i)=><i key={i} style={{height: 5+((i*17)%22),animationDelay: i*.07+'s'}}/>)}</div><span>MÚSICA INHUMANA</span></div>
             </div>
           </div>
           <div className="module-heading"><div><div className="eyebrow">NAVEGACIÓN</div><h2>Explora la nave</h2></div><div className="section-rule"/></div>
@@ -926,6 +927,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
             {visible("vip")&&<button className="module" onClick={()=>goTo("vip")}><div className="module-icon">▱</div><div><h3>INEFABLECARD</h3><p>Tarjeta VIP · {priceVIP} €/mes</p></div><span className="module-more">ABRIR</span></button>}
             {visible("events")&&<button className="module" onClick={()=>goTo("events")}><div className="module-icon">◈</div><div><h3>Eventos</h3><p>Fiestas y transmisiones</p></div><span className="module-more">{eventAccess?"ABRIR":"SOLO SOCIOS"}</span></button>}
           </div>
+          <FamilyArt/>
           {visible("lab")&&<section className="deck">
             <div><div className="eyebrow">MAPA DE LA NAVE</div><h2>mimetic Lab</h2><p>Selecciona un estudio para ver su oferta de servicios y sus publicaciones.</p><div className="lab-switch"><button onClick={()=>{goTo("galeria")}}>Galería de la nave</button><button onClick={()=>{setSelectedLab(null);goTo("labWorkspace")}}>{canEnterLab?"Acceso al Lab":"Área de miembros"}</button></div></div>
             <ShipPlan studios={STUDIOS} onAgenda={()=>goTo("events")} onSelect={id=>{setSelectedDirectory(id);goTo("labDirectory")}}/>
@@ -935,7 +937,7 @@ export default function App({visitorPreview=false,alienPreview=false,adminPrevie
 
       {view === "musica" && (
         <main className="bridge music-page"><div className="bridge-top"><button className="text-back" onClick={()=>goTo("inicio")}>‹ Puente de mando</button><span>NÚCLEO / MÚSICA INHUMANA</span></div>
-          <div className="music-header"><div className="eyebrow">MIMETIC</div><h1>MÚSICA <em>INHUMANA.</em></h1><p>El sonido es el núcleo de la nave.</p></div>
+          <div className="music-header music-alien-header"><div><div className="eyebrow">MIMETIC</div><h1>MÚSICA <em>INHUMANA.</em></h1><p>El sonido es el núcleo de la nave.</p></div><img src={brandImages.engineer} alt="Productor extraterrestre en un laboratorio musical" width="1200" height="800" loading="lazy"/></div>
           <div className="music-grid"><div className="viewport-frame"><div className="viewport-label"><span>◉ NÚCLEO SONORO</span><span>VISUALIZADOR</span></div><Radar/></div><section className="music-archive"><div className="eyebrow">ARCHIVO SONORO</div><h2>Transmisiones</h2>{content.music.length?<MediaCards items={content.music} kind="music"/>:<><p>Aún no se han añadido lanzamientos, sesiones ni material musical.</p><div className="empty-signal">◌ &nbsp; A la espera de nuevas frecuencias</div></>}<section className="lab-section"><h2>Estudios de la nave</h2><LabCards items={labPublic.items.filter(x=>x.type==="publication"&&["music","both"].includes(x.destination))} empty="Todavía no hay transmisiones de los estudios."/></section><button className="btn btn-outline" onClick={()=>goTo("inicio")}>Volver a la nave</button></section></div>
         </main>
       )}
