@@ -176,9 +176,10 @@
 
 .pwa-footer{margin:18px auto 0;display:grid;justify-content:center}.pwa-install>button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid #62957a;color:#a6f8ce;background:#101b1b;font:700 12px monospace;text-transform:uppercase;cursor:pointer}.pwa-install>button:hover{border-color:#a6f8ce;background:#19372b}.nfc-actions .pwa-install{width:100%}.nfc-actions .pwa-install>button{width:100%;min-height:53px}
 
-/* MIMETIC original brand: the supplied black mark is displayed on white. */
-.mimetic-logo-plate{display:block;position:relative;overflow:hidden;background:#fff;flex:none;width:190px;height:42px}
-.mimetic-logo-plate img{display:block;position:absolute;top:50%;left:0;width:100%;height:auto;max-width:none;transform:translateY(-56%);filter:contrast(2.4)}
+/* Original mark in negative: screen blending removes the supplied pale background
+   without distorting the letterforms or adding a rectangular logo plate. */
+.mimetic-logo-plate{display:block;position:relative;overflow:hidden;background:transparent;mix-blend-mode:screen;flex:none;width:200px;height:44px}
+.mimetic-logo-plate img{display:block;position:absolute;top:50%;left:0;width:100%;height:auto;max-width:none;transform:translateY(-56%);filter:grayscale(1) contrast(2.4) invert(1)}
 .tr-app .logo{flex-shrink:0}
 .nfc-header .mimetic-logo-plate{display:block;width:145px;height:34px}
 .auth-brand{margin-bottom:20px}
